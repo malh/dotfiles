@@ -7,9 +7,9 @@
 #   rc.d/30-aliases.zsh      aliases and shell functions
 #   rc.d/40-completions.zsh  fpath setup + completion styles  ← must be before compinit
 #   [compinit / stub]        compiled dump (sync or queued for first ZLE tick)
-#   [completionctl init]     completion manager wrapper       ← cached + compiled
 #   rc.d/50-bindings.zsh     key bindings and ZLE widgets     ← after zsh/complist
 #   [mise activate]          polyglot dev tool & env manager  ← cached wrapper + hook
+#   [completionctl init]     completion manager wrapper       ← after mise, cached + compiled
 #   [atuin init]             daemon history & Ctrl-R search   ← cached + pure-zsh UUIDv7
 #   [zoxide init]            frecency cd                      ← cached + compiled
 #   [ghostty/rex integration] terminal shell integrations
@@ -260,15 +260,6 @@ else
     _zsh_run_compinit
 fi
 
-# completionctl delegates to the binary and refreshes this shell after mutations,
-# using the same dump and stamp paths as the compinit policy above. The exported
-# search dirs let it detect definitions ours would shadow (e.g. Homebrew's).
-if (( $+commands[completionctl] )); then
-    export COMPLETIONCTL_SEARCH_DIRS=${(j<:>)_zsh_completion_dirs}
-    _source_cached_init completionctl "" completionctl _zsh_gen_cmd \
-        completionctl init zsh --dump "$_zsh_compdump" --stamp "$_zsh_compinit_stamp"
-fi
-
 # ── Key bindings ──────────────────────────────────────────────────────────────
 # Loaded after zsh/complist so that the menuselect keymap is available.
 
@@ -280,6 +271,15 @@ _source_rc_modules 50 59 || return
 # mise — polyglot dev tool, env var, and task manager (handles [secrets.fnox]).
 if (( $+commands[mise] )); then
     _source_cached_init mise "" mise _zsh_gen_mise mise activate zsh
+fi
+
+# completionctl delegates to the binary and refreshes this shell after mutations,
+# using the same dump and stamp paths as the compinit policy above. Runs after
+# mise so it resolves the real versioned install rather than a shim.
+if (( $+commands[completionctl] )); then
+    export COMPLETIONCTL_SEARCH_DIRS=${(j<:>)_zsh_completion_dirs}
+    _source_cached_init completionctl "" completionctl _zsh_gen_cmd \
+        completionctl init zsh --dump "$_zsh_compdump" --stamp "$_zsh_compinit_stamp"
 fi
 
 # Atuin — record structured history and provide daemon-backed Ctrl-R search.

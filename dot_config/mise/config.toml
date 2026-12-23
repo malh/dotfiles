@@ -1,8 +1,17 @@
 [tools]
+atuin = "latest"
+bat = "latest"
 betterleaks = "2"
 cargo-nextest = "latest"
+chezmoi = "latest"
+eza = "latest"
+fnox = "latest"
 fzf = "latest"
 "github:can1357/oh-my-pi" = "latest"
+"github:malh/completionctl" = "latest"
+ripgrep = "latest"
+starship = "latest"
+zoxide = "latest"
 
 [hooks]
 postinstall = "~/.local/bin/mise-sync-completions"
