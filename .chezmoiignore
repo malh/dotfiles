@@ -1,0 +1,8 @@
+# Repository-only files that must never be deployed into $HOME by `chezmoi apply`.
+.betterleaks.toml
+.coderabbit.yaml
+.github
+.gitignore
+README.md
+hk.pkl
+mise.toml

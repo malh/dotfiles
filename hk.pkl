@@ -1,0 +1,104 @@
+amends "hk:/Config.pkl"
+import "hk:/Builtins.pkl"
+
+local linters = new Mapping<String, Step> {
+  ["betterleaks-fs"] {
+    glob = List("**/*")
+    exclude = List("dot_config/zsh/plugins/**")
+    check = new CommandSpec {
+      command = "betterleaks fs . --config .betterleaks.toml --redact --no-banner"
+      effect = "read"
+    }
+  }
+
+  ["betterleaks-git"] {
+    check = new CommandSpec {
+      command = "betterleaks git . --config .betterleaks.toml --redact --no-banner"
+      effect = "read"
+    }
+  }
+
+  ["zsh-syntax"] {
+    glob = List(
+      "dot_zshenv",
+      "dot_config/zsh/dot_zshrc",
+      "dot_config/zsh/dot_zprofile",
+      "dot_config/zsh/rc.d/*.zsh",
+      "dot_config/rex/integrations/*.zsh"
+    )
+    check = new CommandSpec {
+      command = "for f in {{files}}; do zsh -n \"$f\" || exit 1; done"
+      effect = "read"
+    }
+  }
+
+  ["stylua"] {
+    glob = List("dot_config/rex/**/*.lua")
+    check = new CommandSpec {
+      command = "stylua --check {{files}}"
+      effect = "read"
+    }
+    fix = new CommandSpec {
+      command = "stylua {{files}}"
+      effect = "write"
+    }
+  }
+
+  ["taplo"] {
+    glob = List("**/*.toml")
+    exclude = List("dot_config/zsh/plugins/**")
+    check = new CommandSpec {
+      command = "taplo fmt --check {{files}} && taplo check {{files}}"
+      effect = "read"
+    }
+    fix = new CommandSpec {
+      command = "taplo fmt {{files}} && taplo check {{files}}"
+      effect = "write"
+    }
+  }
+
+  ["pkl"] {
+    glob = List("*.pkl")
+    check = new CommandSpec {
+      command = "pkl eval --external-module-reader 'hk=hk read' {{files}} >/dev/null"
+      effect = "read"
+    }
+  }
+
+  ["newlines"] = (Builtins.newlines) {
+    exclude = List("dot_config/zsh/plugins/**")
+  }
+
+  ["trailing-whitespace"] = (Builtins.trailing_whitespace) {
+    exclude = List("dot_config/zsh/plugins/**")
+  }
+}
+
+fail_fast = false
+
+hooks {
+  ["pre-commit"] {
+    fix = true
+    stash = "git"
+    steps = linters
+  }
+
+  ["pre-push"] {
+    steps = linters
+  }
+
+  ["commit-msg"] {
+    steps {
+      ["conventional-commit"] = Builtins.check_conventional_commit
+    }
+  }
+
+  ["check"] {
+    steps = linters
+  }
+
+  ["fix"] {
+    fix = true
+    steps = linters
+  }
+}

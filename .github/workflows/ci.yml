@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install zsh
+        run: sudo apt-get update && sudo apt-get install -y zsh
+
+      - name: Set up mise tools
+        uses: jdx/mise-action@v3
+        with:
+          install: true
+
+      - name: Validate Betterleaks v2 config
+        run: mise exec -- betterleaks config check .betterleaks.toml
+
+      - name: Scan Git history & files with Betterleaks v2
+        run: |
+          mise exec -- betterleaks git . --config .betterleaks.toml --redact --no-banner
+          mise exec -- betterleaks fs . --config .betterleaks.toml --redact --no-banner
+
+      - name: Run hk linters (zsh -n, stylua, taplo, pkl)
+        run: mise exec -- hk check --all
