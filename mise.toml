@@ -25,3 +25,159 @@ run = "zsh tests/verify.zsh"
 [tasks.ci]
 description = "Run full dotfiles CI (secret scan, linters, and hermetic integration tests)"
 depends = ["secrets", "lint", "test"]
+
+[tasks.lock]
+description = "Refresh cross-platform mise.lock files (repo + global) and sync into chezmoi"
+run = """
+mise lock --platform macos-arm64,linux-x64
+mise lock -g --platform macos-arm64,linux-x64
+chezmoi re-add ~/.config/mise/mise.lock
+"""
+
+[tasks."update:mise"]
+description = "Update mise itself (when self-managed), upgrade repo + global tools, prune, and re-lock"
+depends_post = ["lock"]
+run = """
+case "$(command -v mise 2>/dev/null || true)" in
+  "$HOME/"*)
+    if mise self-update --help >/dev/null 2>&1; then
+      mise self-update --yes
+    fi
+    ;;
+esac
+mise upgrade -g
+mise upgrade
+mise prune -y
+"""
+
+[tasks."update:brew"]
+description = "Update and clean Homebrew packages (when installed)"
+run = """
+if ! command -v brew >/dev/null 2>&1; then
+  echo "brew not installed; skipping"
+  exit 0
+fi
+brew update
+brew upgrade
+brew autoremove
+brew cleanup --prune=all
+"""
+
+[tasks."update:rust"]
+description = "Update Rust toolchains via rustup (when installed)"
+run = """
+if ! command -v rustup >/dev/null 2>&1; then
+  echo "rustup not installed; skipping"
+  exit 0
+fi
+rustup update
+"""
+
+[tasks.update]
+description = "Upgrade mise tools, Homebrew packages, and Rust toolchains"
+depends = ["update:mise", "update:brew", "update:rust"]
+
+[tasks.bump-plugins]
+description = "Update pinned GitHub commit SHAs in .chezmoiexternal.toml to latest upstream HEAD"
+run = """
+python3 - <<'PY'
+import pathlib, re, subprocess, sys
+
+path = pathlib.Path(".chezmoiexternal.toml")
+text = path.read_text()
+pattern = re.compile(r'(url\\s*=\\s*"https://github\\.com/([^/]+/[^/]+)/archive/)([0-9a-f]{40})(\\.tar\\.gz")')
+
+changed = 0
+def replace(match: re.Match) -> str:
+    global changed
+    prefix, repo, old_sha, suffix = match.groups()
+    out = subprocess.check_output(
+        ["git", "ls-remote", f"https://github.com/{repo}.git", "HEAD"],
+        text=True,
+    ).strip()
+    new_sha = out.split()[0]
+    if new_sha != old_sha:
+        print(f"{repo}: {old_sha[:12]} -> {new_sha[:12]}")
+        changed += 1
+        return f"{prefix}{new_sha}{suffix}"
+    print(f"{repo}: up to date ({old_sha[:12]})")
+    return match.group(0)
+
+updated = pattern.sub(replace, text)
+if changed:
+    path.write_text(updated)
+    print(f"Updated {changed} plugin(s). Run: chezmoi apply --refresh-externals && mise run test")
+else:
+    print("All .chezmoiexternal.toml plugins are up to date.")
+PY
+"""
+
+[tasks.clean]
+description = "Prune old mise versions, Homebrew, Nix stores (system + mise), package caches, and Zsh caches"
+shell = "sh -c"
+run = """
+mise prune -y
+if command -v brew >/dev/null 2>&1; then
+  brew autoremove
+  brew cleanup --prune=all
+fi
+if command -v nix >/dev/null 2>&1; then
+  nix store gc
+fi
+if MISE_EXPERIMENTAL=1 mise nix store --help >/dev/null 2>&1; then
+  MISE_EXPERIMENTAL=1 mise nix store gc
+fi
+if command -v uv >/dev/null 2>&1; then
+  uv cache prune
+fi
+if command -v pnpm >/dev/null 2>&1; then
+  pnpm store prune
+fi
+rm -rf -- \
+  "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/init" \
+  "${XDG_CACHE_HOME:-$HOME/.cache}"/zsh/zcompdump* \
+  "${XDG_CACHE_HOME:-$HOME/.cache}"/zsh/compinit-full-run*
+"""
+
+[tasks.bench]
+description = "Benchmark warm interactive Zsh startup (5 runs) and Starship prompt timings"
+shell = "zsh -c"
+run = """
+zmodload zsh/datetime
+local -a times=()
+local i t0 dt
+for (( i = 1; i <= 5; i++ )); do
+  t0=$EPOCHREALTIME
+  zsh -l -i -c exit >/dev/null 2>&1
+  dt=$(( (EPOCHREALTIME - t0) * 1000 ))
+  times+=($dt)
+done
+sorted=(${(n)times})
+printf "Warm Zsh startup (5 runs): min=%.1fms  median=%.1fms  max=%.1fms\\n" "$sorted[1]" "$sorted[3]" "$sorted[5]"
+if (( $+commands[starship] )); then
+  print -- "\\nStarship timings:"
+  STARSHIP_CONFIG="${STARSHIP_CONFIG:-$HOME/.config/zsh/starship/starship.toml}" starship timings
+fi
+"""
+
+[tasks.doctor]
+description = "Check dotfiles drift, mise health, Betterleaks config, linters, and Homebrew advisories"
+run = """
+echo "=== chezmoi status ==="
+chezmoi_status=$(chezmoi status)
+if [ -n "$chezmoi_status" ]; then
+  echo "$chezmoi_status"
+else
+  echo "clean"
+fi
+echo "=== mise doctor ==="
+mise doctor
+echo "=== betterleaks config ==="
+betterleaks config check --config .betterleaks.toml
+echo "=== hk check ==="
+hk check --all
+if command -v brew >/dev/null 2>&1; then
+  echo "=== brew doctor (advisory) ==="
+  brew doctor || true
+fi
+"""
