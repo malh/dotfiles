@@ -1,0 +1,22 @@
+[tools]
+betterleaks = "2"
+hk = "latest"
+pkl = "latest"
+stylua = "latest"
+taplo = "latest"
+
+[tasks.secrets]
+description = "Scan full Git history and working tree with Betterleaks v2"
+run = "betterleaks git . --config .betterleaks.toml --redact --no-banner && betterleaks fs . --config .betterleaks.toml --redact --no-banner"
+
+[tasks.lint]
+description = "Run all repository linters and secret checks via hk"
+run = "hk check --all"
+
+[tasks.lint-fix]
+description = "Auto-fix formatting issues via hk"
+run = "hk fix --all"
+
+[tasks.ci]
+description = "Run full dotfiles CI (secret scan + linters)"
+depends = ["secrets", "lint"]
