@@ -43,7 +43,9 @@ o.completeopt = { "menuone", "noselect", "popup" }
 o.title = true
 o.titlestring = 'nvim: %{substitute(expand("%:p"), $HOME, "~", "")}'
 
-vim.cmd.colorscheme("torte")
+-- Inherit the terminal's background, foreground, and ANSI 16 palette.
+o.termguicolors = false
+vim.cmd.colorscheme("default")
 
 -- Defer clipboard setup so startup never pays provider probe latency.
 vim.schedule(function()
