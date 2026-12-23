@@ -22,7 +22,7 @@
 | **Plugins** | `.chezmoiexternal.toml` | Pinned upstream commit archives (`fzf-tab`, `zsh-autosuggestions`, `zsh-syntax-highlighting`) — zero vendored bloat |
 | **Prompt** | `~/.config/zsh/starship/` | Reimagined Pure two-line ANSI 16 Starship preset, static `PROMPT2`, zero wasted `RPROMPT` forks |
 | **Rex Terminal** | `~/.config/rex/` | Global Lua config (`keys`, `actions`, `resume`), OSC 7501/7577 scripts (`rex-status`, `fleet`, `notify`) |
-| **Neovim Hook** | `~/.config/nvim/plugin/rex-resume.lua` | Relative symlink for OSC 7577 session save & restore (`:RexSessionSave`) |
+| **Neovim** | `~/.config/nvim/` | Minimal Neovim 0.13+ config (~26ms boot): native `vim.pack` (`nvim-pack-lock.json`), `oil.nvim`, `fzf-lua`, `gitsigns`, `conform`, native LSP (no Mason), plus Rex OSC 7577 symlink |
 | **Git** | `~/.config/git/` | `untrackedCache`, `manyFiles`, `histogram`, `zdiff3`, `rerere`, `git-diff-pager`, untracked `local/user` |
 | **Toolchain** | `~/.config/mise/` | Locked cross-platform `mise.lock` (`macos-arm64` + `linux-x64`) + automatic `run_onchange_` install & `mise-sync-completions` |
 | **History** | `~/.config/atuin/config.toml` | Atuin daemon-backed fuzzy search, workspace-first filters, AI threads |
@@ -124,6 +124,8 @@ flowchart LR
   ```lua
   _G.REX_PROJECTS_DIR = "~/projects"
   ```
+
+- **Neovim (`~/.config/nvim/local.lua`):** Automatically loaded via `pcall(dofile, ...)` at the end of `init.lua`.
 
 ---
 

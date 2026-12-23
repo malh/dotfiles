@@ -35,7 +35,8 @@ local linters = new Mapping<String, Step> {
   }
 
   ["stylua"] {
-    glob = List("dot_config/rex/**/*.lua")
+    glob = List("dot_config/rex/**/*.lua", "dot_config/nvim/**/*.lua")
+    exclude = List("**/symlink_*")
     check = new CommandSpec {
       command = "stylua --check {{files}}"
       effect = "read"
