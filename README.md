@@ -22,7 +22,7 @@
 | **Prompt** | `~/.config/zsh/starship/` | Tokyo Night Powerline Starship preset, static `PROMPT2`, zero wasted `RPROMPT` forks |
 | **Rex Terminal** | `~/.config/rex/` | Global Lua config (`keys`, `actions`, `resume`), OSC 7501/7577 scripts (`rex-status`, `fleet`, `notify`) |
 | **Neovim Hook** | `~/.config/nvim/plugin/rex-resume.lua` | Relative symlink for OSC 7577 session save & restore (`:RexSessionSave`) |
-| **Toolchain** | `~/.config/mise/config.toml` | Global mise tools (`fzf`, `betterleaks` v2, `cargo-nextest`, `oh-my-pi`) |
+| **Toolchain** | `~/.config/mise/config.toml` | All global CLI tools via mise (`atuin`, `bat`, `betterleaks` v2, `cargo-nextest`, `chezmoi`, `completionctl`, `eza`, `fnox`, `fzf`, `oh-my-pi`, `ripgrep`, `starship`, `zoxide`) |
 | **History** | `~/.config/atuin/config.toml` | Atuin daemon-backed fuzzy search, workspace-first filters, AI threads |
 
 > [!NOTE]
@@ -32,23 +32,24 @@
 
 ## Fresh Machine Setup
 
+Everything is installed through **mise** — no Homebrew required for CLI tools:
+
 ```sh
-# 1. Install Homebrew baseline packages & mise
-brew install chezmoi starship atuin zoxide eza bat ripgrep
+# 1. Install mise (the only bootstrap prerequisite)
 curl https://mise.run | sh
 
-# 2. Apply dotfiles
-chezmoi init --apply https://github.com/malh/dotfiles.git
+# 2. Apply dotfiles using mise-managed chezmoi
+~/.local/bin/mise x chezmoi -- chezmoi init --apply https://github.com/malh/dotfiles.git
 
-# 3. Install mise-managed global tools (fzf, betterleaks v2, etc.)
-mise install
+# 3. Install all global tools (starship, atuin, zoxide, fzf, fnox, eza, bat, ripgrep, betterleaks, completionctl, ...)
+~/.local/bin/mise install
 
 # 4. Validate and reload Rex (if installed)
 rex config check && rex config reload
 ```
 
 Optional extras:
-- **Local completions:** `brew install malh/tap/completionctl` to manage custom completions under `~/.config/zsh/completions/`.
+- **Atuin daemon:** Start `atuin daemon` (or configure a LaunchAgent) if you want daemon-backed search & background sync.
 - **Repo Git hooks** (for editing dotfiles):
 
   ```sh
