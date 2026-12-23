@@ -1,0 +1,7 @@
+[tools]
+cargo-nextest = "latest"
+fzf = "latest"
+"github:can1357/oh-my-pi" = "latest"
+
+[hooks]
+postinstall = "~/.local/bin/mise-sync-completions"

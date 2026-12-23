@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Emit Rex / generic OSC 7501 Program Status sequences, or wrap a command with
+# automatic working -> done/error reporting.
+#
+# Usage:
+#   rex-status <idle|working|done|blocked|error> [--app NAME] [--msg TEXT] \
+#              [--title TEXT] [--kind permission|question|auth] [--progress 0..100] [--id ID]
+#   rex-status wrap [--app NAME] -- <command> [args...]
+
+set -euo pipefail
+
+b64_single_line() {
+  printf '%s' "$1" | tr '\r\n\t' '   ' | tr -d '\000-\037\177' | base64 | tr -d '\r\n'
+}
+
+sanitize_val() {
+  printf '%s' "$1" | sed 's/[^A-Za-z0-9_.,+\/=-]/-/g'
+}
+
+emit_osc7501() {
+  local payload="$1"
+  if [[ -w /dev/tty ]]; then
+    printf '\033]7501;%s\033\\' "$payload" > /dev/tty
+  else
+    printf '\033]7501;%s\033\\' "$payload"
+  fi
+}
+
+if [[ $# -lt 1 ]]; then
+  echo "usage: rex-status <idle|working|done|blocked|error|wrap> [options]" >&2
+  exit 2
+fi
+
+sub="$1"
+shift
+
+if [[ "$sub" == "wrap" ]]; then
+  app=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --app) app="$2"; shift 2 ;;
+      --) shift; break ;;
+      *) break ;;
+    esac
+  done
+  if [[ $# -eq 0 ]]; then
+    echo "usage: rex-status wrap [--app NAME] -- <command> [args...]" >&2
+    exit 2
+  fi
+  app="${app:-$1}"
+  cmd_str="$*"
+  start_s=$(date +%s)
+  "$0" working --app "$app" --msg "$cmd_str" || true
+  set +e
+  "$@"
+  rc=$?
+  set -e
+  elapsed=$(( $(date +%s) - start_s ))
+  if [[ $rc -eq 0 ]]; then
+    "$0" done --app "$app" --msg "${cmd_str} (${elapsed}s)" || true
+  else
+    "$0" error --app "$app" --msg "${cmd_str} failed (exit ${rc}, ${elapsed}s)" || true
+  fi
+  exit "$rc"
+fi
+
+state="$(sanitize_val "$sub")"
+pairs=("state=${state}")
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --app)      pairs+=("app=$(sanitize_val "$2")"); shift 2 ;;
+    --id)       pairs+=("id=$(sanitize_val "$2")"); shift 2 ;;
+    --kind)     pairs+=("kind=$(sanitize_val "$2")"); shift 2 ;;
+    --progress) pairs+=("progress=$(sanitize_val "$2")"); shift 2 ;;
+    --msg)      pairs+=("msg=$(b64_single_line "$2")"); shift 2 ;;
+    --title)    pairs+=("title=$(b64_single_line "$2")"); shift 2 ;;
+    *)
+      echo "unknown option: $1" >&2
+      exit 2
+      ;;
+  esac
+done
+
+IFS=:
+emit_osc7501 "${pairs[*]}"

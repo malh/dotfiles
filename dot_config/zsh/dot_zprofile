@@ -1,0 +1,8 @@
+# .zprofile — Login-shell initialisation.
+# Sourced once at login (macOS Terminal opens login shells by default).
+# Use for platform-specific session setup and login-time PATH shaping.
+# Interactive shell config belongs in .zshrc, not here.
+
+# Ensure non-interactive login shells (e.g. Rex actions, rex run/split, SSH)
+# inherit user PATH entries (~/.local/bin, mise shims, cargo, rex/bin, homebrew).
+[[ -r "${ZDOTDIR:-$HOME/.config/zsh}/rc.d/10-path.zsh" ]] && source "${ZDOTDIR:-$HOME/.config/zsh}/rc.d/10-path.zsh"
