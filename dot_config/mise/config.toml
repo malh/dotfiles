@@ -12,6 +12,7 @@ fzf = "latest"
 jq = "latest"
 ripgrep = "latest"
 starship = "latest"
+tombi = "latest"
 zoxide = "latest"
 
 [hooks]
