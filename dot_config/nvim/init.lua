@@ -170,7 +170,7 @@ local conform = require("conform")
 conform.setup({
 	formatters_by_ft = {
 		lua = { "stylua" },
-		toml = { "taplo" },
+		toml = { "tombi", "taplo", stop_after_first = true },
 		rust = { "rustfmt" },
 		python = { "ruff_format" },
 		sh = { "shfmt" },
@@ -190,7 +190,7 @@ end, { desc = "Format buffer" })
 local servers = {
 	lua_ls = "lua-language-server",
 	rust_analyzer = "rust-analyzer",
-	taplo = "taplo",
+	tombi = "tombi",
 	ruff = "ruff",
 	basedpyright = "basedpyright-langserver",
 	pyright = "pyright-langserver",
