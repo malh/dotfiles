@@ -19,11 +19,10 @@ sanitize_val() {
 
 emit_osc7501() {
   local payload="$1"
-  if [[ -w /dev/tty ]]; then
-    printf '\033]7501;%s\033\\' "$payload" > /dev/tty
-  else
-    printf '\033]7501;%s\033\\' "$payload"
+  if [[ -t 1 ]] && { printf '\033]7501;%s\033\\' "$payload" > /dev/tty; } 2>/dev/null; then
+    return 0
   fi
+  printf '\033]7501;%s\033\\' "$payload"
 }
 
 if [[ $# -lt 1 ]]; then
