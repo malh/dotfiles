@@ -69,24 +69,32 @@ pass "all managed files, externals, symlinks, and executables verified"
 # ── 2. Clean interactive Zsh boot & behavioral contracts ──────────────────────
 print -- "\n=== 2. Interactive Zsh behavioral checks ==="
 stderr_file="$TMP_HOME/zsh.stderr"
-env -i HOME="$TMP_HOME" USER="${USER:-tester}" LOGNAME="${USER:-tester}" SHELL="$(whence -p zsh)" \
+if ! env -i HOME="$TMP_HOME" USER="${USER:-tester}" LOGNAME="${USER:-tester}" SHELL="$(whence -p zsh)" \
   TERM=xterm-256color PATH="/usr/bin:/bin:/usr/sbin:/sbin" \
   zsh -l -i -c '
-    set -e
-    [[ $ZDOTDIR == "$HOME/.config/zsh" ]]
-    [[ $PATH == *"$HOME/.local/bin"* ]]
-    [[ $PATH == *"$HOME/.config/rex/bin"* ]]
-    [[ $PATH == *"$HOME/.local/share/mise/shims"* ]]
-    (( $+functions[mkcd] && $+functions[reload] && $+functions[afunc] && $+functions[compdef] ))
-    alias | grep -q mkcd
-    afunc | grep -q reload
-    [[ $(bindkey -M viins "^[[A") == *up-line-or-beginning-search ]]
-    [[ $(bindkey -M viins "^I") == *fzf-tab-complete ]]
-    [[ $(bindkey -M menuselect h) == *vi-backward-char ]]
-    [[ "${ZSH_AUTOSUGGEST_STRATEGY[*]}" == history ]]
-    [[ -n ${ZSH_HIGHLIGHT_VERSION:-} ]]
-    (( ! $+functions[_source_cached_init] && ! $+functions[_zsh_run_deferred] ))
-  ' 2>"$stderr_file"
+    check() {
+      if ! eval "$2"; then
+        print -u2 -r -- "ASSERT FAILED: $1"
+        return 1
+      fi
+    }
+    check "ZDOTDIR" "[[ \$ZDOTDIR == \"\$HOME/.config/zsh\" ]]" || exit 1
+    check "PATH local/bin" "[[ \$PATH == *\"\$HOME/.local/bin\"* ]]" || exit 1
+    check "PATH rex/bin" "[[ \$PATH == *\"\$HOME/.config/rex/bin\"* ]]" || exit 1
+    check "PATH mise/shims" "[[ \$PATH == *\"\$HOME/.local/share/mise/shims\"* ]]" || exit 1
+    check "core functions" "(( \$+functions[mkcd] && \$+functions[reload] && \$+functions[afunc] && \$+functions[compdef] ))" || exit 1
+    check "alias index" "alias | grep -q mkcd" || exit 1
+    check "afunc index" "afunc | grep -q reload" || exit 1
+    check "up-arrow prefix search" "[[ \$(bindkey -M viins \"^[[A\") == *up-line-or-beginning-search ]]" || exit 1
+    check "tab -> fzf-tab-complete" "[[ \$(bindkey -M viins \"^I\") == *fzf-tab-complete ]]" || exit 1
+    check "menuselect vi nav" "[[ \$(bindkey -M menuselect h) == *vi-backward-char ]]" || exit 1
+    check "autosuggest strategy" "[[ \"\${ZSH_AUTOSUGGEST_STRATEGY[*]}\" == history ]]" || exit 1
+    check "zsh-syntax-highlighting" "[[ -n \${ZSH_HIGHLIGHT_VERSION:-} ]]" || exit 1
+    check "no leaked init helpers" "(( ! \$+functions[_source_cached_init] && ! \$+functions[_zsh_run_deferred] ))" || exit 1
+  ' 2>"$stderr_file"; then
+  cat "$stderr_file" >&2
+  fail "Interactive Zsh behavioral assertion failed"
+fi
 if [[ -s $stderr_file ]]; then
   cat "$stderr_file" >&2
   fail "Interactive Zsh produced unexpected stderr output"

@@ -43,7 +43,6 @@
 	autocrlf = input
 	whitespace = cr-at-eol
 	untrackedCache = true
-	fsmonitor = true
 	pager = less --quit-if-one-screen
 [pager]
 	diff = git-diff-pager

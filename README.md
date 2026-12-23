@@ -23,7 +23,7 @@
 | **Prompt** | `~/.config/zsh/starship/` | Tokyo Night Powerline Starship preset, static `PROMPT2`, zero wasted `RPROMPT` forks |
 | **Rex Terminal** | `~/.config/rex/` | Global Lua config (`keys`, `actions`, `resume`), OSC 7501/7577 scripts (`rex-status`, `fleet`, `notify`) |
 | **Neovim Hook** | `~/.config/nvim/plugin/rex-resume.lua` | Relative symlink for OSC 7577 session save & restore (`:RexSessionSave`) |
-| **Git** | `~/.config/git/` | `fsmonitor`, `untrackedCache`, `manyFiles`, `histogram`, `zdiff3`, `rerere`, `git-diff-pager`, untracked `local/user` |
+| **Git** | `~/.config/git/` | `untrackedCache`, `manyFiles`, `histogram`, `zdiff3`, `rerere`, `git-diff-pager`, untracked `local/user` |
 | **Toolchain** | `~/.config/mise/` | Locked cross-platform `mise.lock` (`macos-arm64` + `linux-x64`) + automatic `run_onchange_` install & `mise-sync-completions` |
 | **History** | `~/.config/atuin/config.toml` | Atuin daemon-backed fuzzy search, workspace-first filters, AI threads |
 
