@@ -7,6 +7,12 @@
 export LESS='-FRX'   # -F: quit if fits on one screen  -R: raw colour  -X: no clear on exit
 export PAGER='less'
 
+# ── Editor ────────────────────────────────────────────────────────────────────
+if (( $+commands[nvim] )); then
+  export EDITOR="${EDITOR:-nvim}"
+  export VISUAL="${VISUAL:-nvim}"
+fi
+
 # ── eza ───────────────────────────────────────────────────────────────────────
 if (( $+commands[eza] )); then
   export EZA_COLORS='uu=0'   # suppress user/group colour (columns still shown)
