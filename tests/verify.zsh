@@ -49,6 +49,8 @@ for expected in \
   .config/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
   .config/rex/init.lua \
   .config/rex/bin/rex-status \
+  .config/nvim/init.lua \
+  .config/nvim/nvim-pack-lock.json \
   .config/git/config \
   .config/git/ignore \
   .config/git/attributes \
