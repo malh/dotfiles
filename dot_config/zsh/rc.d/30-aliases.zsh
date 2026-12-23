@@ -66,6 +66,13 @@ if (( $+commands[rg] )); then
 fi
 
 # ── Editor shortcuts ──────────────────────────────────────────────────────────
+if (( $+commands[nvim] )); then
+  #@desc Open files in Neovim.
+  alias vi='nvim'
+  #@desc Open files in Neovim.
+  alias vim='nvim'
+fi
+
 # Open a path in a GUI editor; defaults to the current directory if no argument given.
 if [[ $OSTYPE == darwin* ]]; then
   #@desc Open a path in Cursor, defaulting to the current directory.
