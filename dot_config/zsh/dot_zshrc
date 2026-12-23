@@ -236,7 +236,7 @@ _zsh_run_compinit() {
 
     if (( needs_rebuild )); then
         rm -f -- "$_zsh_compdump" "$_zsh_compdump.zwc"
-        compinit -d "$_zsh_compdump"
+        compinit -i -d "$_zsh_compdump"
         : >| "$_zsh_compinit_stamp"
         zcompile "$_zsh_compdump" 2>/dev/null || rm -f -- "$_zsh_compdump.zwc"
     else
@@ -347,7 +347,8 @@ _zsh_init_zle_plugins() {
     fi
 
     # fzf — Ctrl-T (files), Alt-C (dirs), **<Tab>; leave Ctrl-R to Atuin when installed.
-    if (( $+commands[fzf] )); then
+    # Guard on `-o zle && -t 0` to avoid fzf's `options=(...)` zle warning in non-TTY shells.
+    if [[ -o zle && -t 0 ]] && (( $+commands[fzf] )); then
         if (( $+commands[atuin] )); then
             () {
                 local FZF_CTRL_R_COMMAND=""

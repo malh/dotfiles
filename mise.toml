@@ -1,5 +1,6 @@
 [tools]
 betterleaks = "2"
+chezmoi = "latest"
 hk = "latest"
 pkl = "latest"
 stylua = "latest"
@@ -17,6 +18,10 @@ run = "hk check --all"
 description = "Auto-fix formatting issues via hk"
 run = "hk fix --all"
 
+[tasks.test]
+description = "Run hermetic chezmoi apply, interactive Zsh, and rex-status integration tests"
+run = "zsh tests/verify.zsh"
+
 [tasks.ci]
-description = "Run full dotfiles CI (secret scan + linters)"
-depends = ["secrets", "lint"]
+description = "Run full dotfiles CI (secret scan, linters, and hermetic integration tests)"
+depends = ["secrets", "lint", "test"]
