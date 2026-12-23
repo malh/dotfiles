@@ -67,10 +67,12 @@ fi
 
 # ── Editor shortcuts ──────────────────────────────────────────────────────────
 # Open a path in a GUI editor; defaults to the current directory if no argument given.
-#@desc Open a path in Cursor, defaulting to the current directory.
-cursor() { open "${@:-.}" -a "Cursor" }
-#@desc Open a path in Visual Studio Code, defaulting to the current directory.
-code()   { open "${@:-.}" -a "Visual Studio Code" }
+if [[ $OSTYPE == darwin* ]]; then
+  #@desc Open a path in Cursor, defaulting to the current directory.
+  cursor() { open "${@:-.}" -a "Cursor" }
+  #@desc Open a path in Visual Studio Code, defaulting to the current directory.
+  code()   { open "${@:-.}" -a "Visual Studio Code" }
+fi
 
 # Create a directory and cd into it in one step.
 #@desc Create a directory and change into it.
@@ -234,28 +236,69 @@ afunc() {
 }
 
 # ── Clipboard ─────────────────────────────────────────────────────────────────
+_clip_copy() {
+  if (( $+commands[pbcopy] )); then
+    pbcopy
+  elif (( $+commands[wl-copy] )); then
+    wl-copy
+  elif (( $+commands[xclip] )); then
+    xclip -selection clipboard
+  elif (( $+commands[xsel] )); then
+    xsel --clipboard --input
+  else
+    print -u2 -- "clipboard: no copy tool found (pbcopy, wl-copy, xclip, xsel)"
+    return 1
+  fi
+}
+
+_clip_paste() {
+  if (( $+commands[pbpaste] )); then
+    pbpaste
+  elif (( $+commands[wl-paste] )); then
+    wl-paste --no-newline
+  elif (( $+commands[xclip] )); then
+    xclip -selection clipboard -o
+  elif (( $+commands[xsel] )); then
+    xsel --clipboard --output
+  else
+    print -u2 -- "clipboard: no paste tool found (pbpaste, wl-paste, xclip, xsel)"
+    return 1
+  fi
+}
+
+_sys_open() {
+  if (( $+commands[open] )); then
+    open "$@"
+  elif (( $+commands[xdg-open] )); then
+    xdg-open "$@"
+  else
+    print -u2 -- "openpaste: no opener found (open, xdg-open)"
+    return 1
+  fi
+}
+
 #@desc Copy the given arguments to the clipboard without a trailing newline.
 # Copy the given arguments exactly, without adding a trailing newline.
-c() { print -rn -- "$*" | pbcopy; }
+c() { print -rn -- "$*" | _clip_copy; }
 #@desc Print the current clipboard contents.
 # Print the current clipboard contents to stdout.
-v() { pbpaste; }
+v() { _clip_paste; }
 #@desc Copy a file's contents to the clipboard.
 # Copy a file's contents to the clipboard.
-cfile() { pbcopy < "${1:?file required}"; }
+cfile() { _clip_copy < "${1:?file required}"; }
 #@desc Copy an absolute path to the clipboard.
 # Copy an absolute path for a file or directory to the clipboard.
-cppath() { print -rn -- "${1:A}" | pbcopy; }
+cppath() { print -rn -- "${1:A}" | _clip_copy; }
 #@desc Change directory to the path currently stored in the clipboard.
 # Change directory to the path currently stored in the clipboard.
-cdpaste() { cd -- "$(pbpaste)"; }
+cdpaste() { cd -- "$(_clip_paste)"; }
 #@desc Open the clipboard contents as a path or URL.
-# Open the clipboard contents as a path or URL with the default macOS app.
-openpaste() { open -- "$(pbpaste)"; }
+# Open the clipboard contents as a path or URL with the default OS app.
+openpaste() { _sys_open -- "$(_clip_paste)"; }
 #@desc Re-run the previous command and copy its stdout to the clipboard.
 # Re-run the previous command and copy its stdout to the clipboard.
 # This copies output, not the command text itself.
-clastout() { fc -e - | pbcopy; }
+clastout() { fc -e - | _clip_copy; }
 
 # ── Fonts ─────────────────────────────────────────────────────────────────────
 if (( $+commands[fc-list] )); then

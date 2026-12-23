@@ -1,0 +1,18 @@
+#!/usr/bin/env sh
+# Converge mise-managed global tools whenever config.toml or mise.lock changes.
+# config.toml sha256: {{ include "dot_config/mise/config.toml" | sha256sum }}
+# mise.lock   sha256: {{ include "dot_config/mise/private_mise.lock" | sha256sum }}
+set -eu
+
+[ "${CHEZMOI_SKIP_HOOKS:-0}" = "1" ] && exit 0
+
+MISE_BIN=""
+if command -v mise >/dev/null 2>&1; then
+  MISE_BIN="$(command -v mise)"
+elif [ -x "$HOME/.local/bin/mise" ]; then
+  MISE_BIN="$HOME/.local/bin/mise"
+else
+  exit 0
+fi
+
+"$MISE_BIN" install --yes

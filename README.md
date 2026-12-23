@@ -2,10 +2,10 @@
 
 # dotfiles
 
-**Fast, modular macOS shell, terminal, and toolchain configuration managed with chezmoi.**
+**Reproducible, fast macOS & Linux shell, terminal, and toolchain configuration managed with chezmoi and mise.**
 
 [![CI](https://github.com/malh/dotfiles/actions/workflows/ci.yml/badge.svg)](https://github.com/malh/dotfiles/actions/workflows/ci.yml)
-![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon-24283b?style=flat&logo=apple&logoColor=c0caf5)
+![Platforms](https://img.shields.io/badge/macOS%20%7C%20Linux-24283b?style=flat&logo=apple&logoColor=c0caf5)
 ![Zsh](https://img.shields.io/badge/zsh-~45ms%20startup-9ece6a?style=flat&logo=gnubash&logoColor=9ece6a&labelColor=24283b)
 ![Betterleaks v2](https://img.shields.io/badge/secrets-betterleaks%20v2-f7768e?style=flat&labelColor=24283b)
 
@@ -18,15 +18,17 @@
 | Component | Target | Highlights |
 | :--- | :--- | :--- |
 | **Bootstrap** | `~/.zshenv` | XDG base directories + `ZDOTDIR=~/.config/zsh` |
-| **Zsh** | `~/.config/zsh/` | Numbered `rc.d/` modules, `zcompile`d init cache, `zle -F` idle-tick deferral, `atuin-agent` helper |
+| **Zsh** | `~/.config/zsh/` | Numbered `rc.d/` modules, `zcompile`d init cache, `zle -F` idle-tick deferral, `atuin-agent`, macOS + Linux helpers |
+| **Plugins** | `.chezmoiexternal.toml` | Pinned upstream commit archives (`fzf-tab`, `zsh-autosuggestions`, `zsh-syntax-highlighting`) — zero vendored bloat |
 | **Prompt** | `~/.config/zsh/starship/` | Tokyo Night Powerline Starship preset, static `PROMPT2`, zero wasted `RPROMPT` forks |
 | **Rex Terminal** | `~/.config/rex/` | Global Lua config (`keys`, `actions`, `resume`), OSC 7501/7577 scripts (`rex-status`, `fleet`, `notify`) |
 | **Neovim Hook** | `~/.config/nvim/plugin/rex-resume.lua` | Relative symlink for OSC 7577 session save & restore (`:RexSessionSave`) |
-| **Toolchain** | `~/.config/mise/config.toml` | All global CLI tools via mise (`atuin`, `bat`, `betterleaks` v2, `cargo-nextest`, `chezmoi`, `completionctl`, `eza`, `fnox`, `fzf`, `oh-my-pi`, `ripgrep`, `starship`, `zoxide`) |
+| **Git** | `~/.config/git/` | `fsmonitor`, `untrackedCache`, `manyFiles`, `histogram`, `zdiff3`, `rerere`, `git-diff-pager`, untracked `local/user` |
+| **Toolchain** | `~/.config/mise/` | Locked cross-platform `mise.lock` (`macos-arm64` + `linux-x64`) + automatic `run_onchange_` install & `mise-sync-completions` |
 | **History** | `~/.config/atuin/config.toml` | Atuin daemon-backed fuzzy search, workspace-first filters, AI threads |
 
 > [!NOTE]
-> Repository-only files (`.betterleaks.toml`, `.coderabbit.yaml`, `.github/`, `hk.pkl`, `LICENSE`, `mise.toml`, `README.md`) are listed in `.chezmoiignore` and are never deployed into `$HOME`.
+> Repository-only files (`.betterleaks.toml`, `.coderabbit.yaml`, `.github/`, `hk.pkl`, `LICENSE`, `mise.lock`, `mise.toml`, `README.md`, `tests/`) are listed in `.chezmoiignore` and are never deployed into `$HOME`.
 
 ---
 
@@ -38,18 +40,15 @@ Everything is installed through **mise** — no Homebrew required for CLI tools:
 # 1. Install mise (the only bootstrap prerequisite)
 curl https://mise.run | sh
 
-# 2. Apply dotfiles using mise-managed chezmoi
+# 2. Apply dotfiles (pulls pinned Zsh plugins and automatically runs `mise install`)
 ~/.local/bin/mise x chezmoi -- chezmoi init --apply https://github.com/malh/dotfiles.git
 
-# 3. Install all global tools (starship, atuin, zoxide, fzf, fnox, eza, bat, ripgrep, betterleaks, completionctl, ...)
-~/.local/bin/mise install
-
-# 4. Validate and reload Rex (if installed)
+# 3. Validate and reload Rex (if installed)
 rex config check && rex config reload
 ```
 
 Optional extras:
-- **Atuin daemon:** Start `atuin daemon` (or configure a LaunchAgent) if you want daemon-backed search & background sync.
+- **Atuin daemon:** Start `atuin daemon` (or configure a LaunchAgent/systemd user service) for daemon-backed search & background sync.
 - **Repo Git hooks** (for editing dotfiles):
 
   ```sh
@@ -83,6 +82,7 @@ flowchart LR
 - **Built-in helpers (`rc.d/30-aliases.zsh`):**
   - `alias` / `afunc` — compact index of documented aliases and functions (`#@desc`).
   - `atuin-agent [query]` — interactive Atuin TUI filtered to AI-agent commands (`--author '$all-agent'`), pushing the selected command onto your prompt buffer (or printing plain output when piped / given `--limit`, `--cmd-only`, `--format`, `--style`).
+  - `c` / `v` / `cfile` / `cppath` / `cdpaste` / `openpaste` / `clastout` — cross-platform clipboard and opener helpers (`pbcopy`/`open` on macOS; `wl-copy`/`xclip`/`xsel`/`xdg-open` on Linux).
   - `reload` — clears `zcompdump` and `~/.cache/zsh/init/` and re-sources `.zshrc` synchronously.
 
 </details>
@@ -108,7 +108,15 @@ flowchart LR
 ## Machine-Local Overrides
 
 > [!TIP]
-> Never commit host-specific paths, private LAN aliases, or credentials to this public repo. Put them in untracked local override files instead.
+> Never commit host-specific paths, identity, private LAN aliases, or credentials to this public repo. Put them in untracked local override files instead.
+
+- **Git identity (`~/.config/git/local/user`):** Included automatically by `~/.config/git/config`:
+
+  ```ini
+  [user]
+    name = Your Name
+    email = you@example.com
+  ```
 
 - **Zsh (`~/.config/zsh/99-local.zsh`):** Automatically sourced by `.zshrc` when readable.
 - **Rex (`~/.config/rex/local.lua`):** Loaded via `pcall(require, "local")` in `init.lua`. Configure your `project_session` root there (or via `REX_PROJECTS_DIR`):
@@ -125,7 +133,8 @@ flowchart LR
 chezmoi re-add                        # Pull live edits under ~/.config into chezmoi
 chezmoi diff                          # Preview pending changes
 chezmoi status                        # Should be empty when in sync
-cd ~/.local/share/chezmoi && mise run ci   # Run Betterleaks v2 + all hk linters
+mise lock -g --bump && chezmoi re-add # Deliberately bump locked global tool versions
+cd ~/.local/share/chezmoi && mise run ci   # Run Betterleaks v2, hk linters, and hermetic tests
 ```
 
 ---
@@ -136,5 +145,7 @@ cd ~/.local/share/chezmoi && mise run ci   # Run Betterleaks v2 + all hk linters
 | :--- | :--- | :--- |
 | **Secret & Privacy Scan** | `.betterleaks.toml` | Betterleaks v2 (506 built-in secret rules + custom guards blocking hardcoded macOS home paths, private LAN IPs, and explicit SSH key paths) |
 | **Git Hooks** | `hk.pkl` | `pre-commit` & `pre-push` (`betterleaks-fs`, `betterleaks-git`, `zsh -n`, `stylua`, `taplo`, `pkl`, EOF newlines, trailing whitespace) + `commit-msg` (`conventional-commit`) |
-| **CI Workflow** | `.github/workflows/ci.yml` | Runs Betterleaks v2 config check, full Git/FS scans, and `hk check --all` on every push & PR |
+| **Hermetic Tests** | `tests/verify.zsh` | Isolated `chezmoi apply` into empty `$HOME`, `.chezmoiignore` leak checks, interactive Zsh contracts, `rex-status` OSC 7501 test, startup latency budget |
+| **CI Workflow** | `.github/workflows/ci.yml` | SHA-pinned GitHub Actions (`checkout`, `mise-action`) running Betterleaks v2, `hk check --all`, and `tests/verify.zsh` on every push & PR |
+| **Dependency Updates** | `.github/dependabot.yml` | Weekly automated GitHub Actions SHA update PRs |
 | **PR Reviews** | `.coderabbit.yaml` | Automated CodeRabbit reviews (`profile: chill`) |

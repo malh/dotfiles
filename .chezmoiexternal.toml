@@ -1,0 +1,26 @@
+# Third-party Zsh plugins pinned to exact upstream commit archives.
+# Keeps the dotfiles repo free of vendored screenshots, Dockerfiles, and test suites.
+
+[".config/zsh/plugins/fzf-tab"]
+type = "archive"
+url = "https://github.com/Aloxaf/fzf-tab/archive/0983009f8666f11e91a2ee1f88cfdb748d14f656.tar.gz"
+exact = true
+stripComponents = 1
+refreshPeriod = "168h"
+exclude = ["*/test/**", "*/.github/**"]
+
+[".config/zsh/plugins/zsh-autosuggestions"]
+type = "archive"
+url = "https://github.com/zsh-users/zsh-autosuggestions/archive/85919cd1ffa7d2d5412f6d3fe437ebdbeeec4fc5.tar.gz"
+exact = true
+stripComponents = 1
+refreshPeriod = "168h"
+exclude = ["*/spec/**", "*/.github/**", "*/Dockerfile", "*/Gemfile*"]
+
+[".config/zsh/plugins/zsh-syntax-highlighting"]
+type = "archive"
+url = "https://github.com/zsh-users/zsh-syntax-highlighting/archive/0c549153c86faeac6078497c9c34a4abb11da001.tar.gz"
+exact = true
+stripComponents = 1
+refreshPeriod = "168h"
+exclude = ["*/images/**", "*/tests/**", "*/.github/**", "*/docs/**"]

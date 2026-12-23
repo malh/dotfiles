@@ -6,4 +6,6 @@
 LICENSE
 README.md
 hk.pkl
+mise.lock
 mise.toml
+tests

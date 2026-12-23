@@ -26,7 +26,7 @@ truncation_length = 3
 truncate_to_repo = false
 style = "bold fg:#c0caf5 bg:#3b4964"
 format = "[ $path ]($style)"
-read_only = " 󰌾"
+read_only = "󰌾"
 
 # ==========================================
 # Git Context (shown only inside repos)

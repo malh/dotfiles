@@ -1,0 +1,60 @@
+#!/usr/bin/env zsh
+# Sync Zsh completions for mise-installed tools via completionctl.
+# Invoked automatically by mise's [hooks] postinstall ($MISE_INSTALLED_TOOLS),
+# or manually with --all to backfill all currently installed mise tools.
+
+emulate -L zsh
+setopt null_glob
+
+(( $+commands[completionctl] )) || exit 0
+(( $+commands[jq] )) || exit 0
+
+typeset -a _search_dirs=()
+for _d in \
+  /opt/homebrew/share/zsh/site-functions \
+  /opt/homebrew/share/zsh-completions \
+  /usr/local/share/zsh/site-functions \
+  /usr/share/zsh/site-functions \
+  "/usr/share/zsh/${ZSH_VERSION}/functions"; do
+  [[ -d $_d ]] && _search_dirs+=("$_d")
+done
+export COMPLETIONCTL_SEARCH_DIRS=${(j<:>)_search_dirs}
+
+# Ensure mise shims are on PATH so newly installed binaries can be invoked.
+export PATH="$HOME/.local/share/mise/shims:$PATH"
+
+typeset -a install_paths=()
+if [[ ${1:-} == --all ]]; then
+  for _d in "$HOME"/.local/share/mise/installs/*/*(/N); do
+    [[ -L $_d ]] && continue
+    install_paths+=("$_d")
+  done
+else
+  [[ -n ${MISE_INSTALLED_TOOLS:-} && $MISE_INSTALLED_TOOLS != "[]" ]] || exit 0
+  install_paths=("${(@f)$(print -r -- "$MISE_INSTALLED_TOOLS" | jq -r '.[] | .install_path // empty')}")
+fi
+
+(( ${#install_paths} )) || exit 0
+
+typeset -A seen=()
+typeset _comp_dir="${ZDOTDIR:-$HOME/.config/zsh}/completions"
+
+for _dir in "${install_paths[@]}"; do
+  [[ -d $_dir ]] || continue
+  # Skip packslip tools — mise hook-env already provides dynamic completions for them.
+  [[ -d "$_dir/.mise-packslip" ]] && continue
+
+  while IFS= read -r _bin_path; do
+    _bin=${_bin_path:t}
+    [[ -n $_bin && -z ${seen[$_bin]:-} ]] || continue
+    # Only process executables that mise actually exposes as a shim.
+    [[ -x "$HOME/.local/share/mise/shims/$_bin" ]] || continue
+    seen[$_bin]=1
+
+    if [[ -e "$_comp_dir/_$_bin" ]]; then
+      completionctl update "$_bin" >/dev/null 2>&1 || true
+    else
+      completionctl install "$_bin" >/dev/null 2>&1 || true
+    fi
+  done < <(find "$_dir" -maxdepth 2 \( -type f -o -type l \) 2>/dev/null)
+done

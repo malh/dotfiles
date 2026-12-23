@@ -347,7 +347,8 @@ _zsh_init_zle_plugins() {
     fi
 
     # fzf — Ctrl-T (files), Alt-C (dirs), **<Tab>; leave Ctrl-R to Atuin when installed.
-    if (( $+commands[fzf] )); then
+    # Guard on `-o zle && -t 0` to avoid fzf's `options=(...)` zle warning in non-TTY shells.
+    if [[ -o zle && -t 0 ]] && (( $+commands[fzf] )); then
         if (( $+commands[atuin] )); then
             () {
                 local FZF_CTRL_R_COMMAND=""
