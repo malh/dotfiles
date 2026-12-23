@@ -43,6 +43,8 @@ o.completeopt = { "menuone", "noselect", "popup" }
 o.title = true
 o.titlestring = 'nvim: %{substitute(expand("%:p"), $HOME, "~", "")}'
 
+vim.cmd.colorscheme("torte")
+
 -- Defer clipboard setup so startup never pays provider probe latency.
 vim.schedule(function()
 	vim.o.clipboard = "unnamedplus"
