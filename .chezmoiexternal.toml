@@ -3,7 +3,7 @@
 
 [".config/zsh/plugins/fzf-tab"]
 type = "archive"
-url = "https://github.com/Aloxaf/fzf-tab/archive/0983009f8666f11e91a2ee1f88cfdb748d14f656.tar.gz"
+url = "https://github.com/Aloxaf/fzf-tab/archive/24105b15714bfec37989ed5c5b6e60f572253019.tar.gz"
 exact = true
 stripComponents = 1
 refreshPeriod = "168h"
