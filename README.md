@@ -20,7 +20,7 @@
 | **Bootstrap** | `~/.zshenv` | XDG base directories + `ZDOTDIR=~/.config/zsh` |
 | **Zsh** | `~/.config/zsh/` | Numbered `rc.d/` modules, `zcompile`d init cache, `zle -F` idle-tick deferral, `atuin-agent`, macOS + Linux helpers |
 | **Plugins** | `.chezmoiexternal.toml` | Pinned upstream commit archives (`fzf-tab`, `zsh-autosuggestions`, `zsh-syntax-highlighting`) — zero vendored bloat |
-| **Prompt** | `~/.config/zsh/starship/` | Tokyo Night Powerline Starship preset, static `PROMPT2`, zero wasted `RPROMPT` forks |
+| **Prompt** | `~/.config/zsh/starship/` | Reimagined Pure two-line ANSI 16 Starship preset, static `PROMPT2`, zero wasted `RPROMPT` forks |
 | **Rex Terminal** | `~/.config/rex/` | Global Lua config (`keys`, `actions`, `resume`), OSC 7501/7577 scripts (`rex-status`, `fleet`, `notify`) |
 | **Neovim Hook** | `~/.config/nvim/plugin/rex-resume.lua` | Relative symlink for OSC 7577 session save & restore (`:RexSessionSave`) |
 | **Git** | `~/.config/git/` | `untrackedCache`, `manyFiles`, `histogram`, `zdiff3`, `rerere`, `git-diff-pager`, untracked `local/user` |
@@ -130,11 +130,17 @@ flowchart LR
 ## Day-to-Day Workflow
 
 ```sh
-chezmoi re-add                        # Pull live edits under ~/.config into chezmoi
-chezmoi diff                          # Preview pending changes
-chezmoi status                        # Should be empty when in sync
-mise lock -g --bump && chezmoi re-add # Deliberately bump locked global tool versions
-cd ~/.local/share/chezmoi && mise run ci   # Run Betterleaks v2, hk linters, and hermetic tests
+chezmoi re-add                            # Pull live edits under ~/.config into chezmoi
+chezmoi diff                              # Preview pending changes
+chezmoi status                            # Should be empty when in sync
+cd ~/.local/share/chezmoi
+mise run ci                               # Betterleaks v2, hk linters, and hermetic tests
+mise run update                           # Upgrade mise tools, Homebrew, and rustup + re-lock
+mise run lock                             # Re-lock repo & global cross-platform mise.lock
+mise run bump-plugins                     # Bump pinned .chezmoiexternal.toml Zsh plugin SHAs
+mise run clean                            # Prune mise, Homebrew, Nix stores, and Zsh caches
+mise run bench                            # Measure Zsh startup latency & Starship timings
+mise run doctor                           # Check chezmoi drift, mise, Betterleaks, hk, and brew
 ```
 
 ---
