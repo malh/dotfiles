@@ -1,0 +1,394 @@
+# ══════════════════════════════════════════════════════════════════════════════
+# .zshrc — Interactive shell configuration
+# Sourced for every interactive shell. Sources modules and integrations in order:
+#
+#   rc.d/10-path.zsh         PATH construction
+#   rc.d/20-env.zsh          exported environment variables
+#   rc.d/30-aliases.zsh      aliases and shell functions
+#   rc.d/40-completions.zsh  fpath setup + completion styles  ← must be before compinit
+#   [compinit / stub]        compiled dump (sync or queued for first ZLE tick)
+#   [completionctl init]     completion manager wrapper       ← cached + compiled
+#   rc.d/50-bindings.zsh     key bindings and ZLE widgets     ← after zsh/complist
+#   [mise activate]          polyglot dev tool & env manager  ← cached wrapper + hook
+#   [atuin init]             daemon history & Ctrl-R search   ← cached + pure-zsh UUIDv7
+#   [zoxide init]            frecency cd                      ← cached + compiled
+#   [ghostty/rex integration] terminal shell integrations
+#   [starship init]          prompt                           ← cached + static PROMPT2
+#   99-local.zsh             machine-local overrides          ← can override anything above
+#
+#   Deferred on first ZLE idle tick in interactive terminals (synchronous otherwise):
+#   [compinit]               loads compiled zcompdump + replays queued compdefs
+#   [fzf --zsh]              fzf key bindings and completion  ← before fzf-tab
+#   rc.d/60-plugins.zsh      plugin loader (fzf-tab, zsh-autosuggestions)
+#   [zsh-syntax-highlighting]                                 ← last, wraps all widgets
+# ══════════════════════════════════════════════════════════════════════════════
+
+[[ -o interactive ]] || return
+
+# ── Options ───────────────────────────────────────────────────────────────────
+
+setopt AUTO_CD              # type a directory name to cd into it
+setopt INTERACTIVE_COMMENTS # allow # comments in interactive shells
+
+# Native history remains available for prefix search, autosuggestions, and as a
+# fallback when Atuin is unavailable. Atuin records alongside it when installed.
+setopt EXTENDED_HISTORY      # save timestamp and duration with each entry
+setopt APPEND_HISTORY        # append to the history file rather than overwriting
+setopt INC_APPEND_HISTORY    # write entries immediately, not on shell exit
+setopt SHARE_HISTORY         # share history across all open sessions
+setopt HIST_IGNORE_DUPS      # don't record a command run immediately after itself
+setopt HIST_IGNORE_ALL_DUPS  # remove older duplicates when a new entry is added
+setopt HIST_SAVE_NO_DUPS     # don't write duplicate entries to the history file
+setopt HIST_IGNORE_SPACE     # don't record commands that start with a space
+setopt HIST_VERIFY           # show the expanded command before executing a ! expansion
+
+HISTFILE="${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history"
+HISTSIZE=100000
+SAVEHIST=100000
+[[ -d ${HISTFILE:h} ]] || mkdir -p -m 700 -- "${HISTFILE:h}"
+
+# ── Built-in modules & init cache ─────────────────────────────────────────────
+
+zmodload zsh/complist
+zmodload -F zsh/stat b:zstat
+zmodload zsh/datetime zsh/mathfunc
+
+_zsh_cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/zsh"
+_zsh_init_cache_dir="$_zsh_cache_dir/init"
+[[ -d $_zsh_init_cache_dir ]] || mkdir -p -- "$_zsh_init_cache_dir"
+
+# Defer heavy ZLE-only work (compinit, fzf, fzf-tab, autosuggestions, syntax
+# highlighting) to the first ZLE idle tick in interactive terminal sessions so
+# the first prompt renders immediately. Run synchronously for `-c`, `reload`,
+# or when `_ZSH_SYNC_INIT=1`.
+typeset -gi _zsh_defer_enabled=0
+if [[ -o zle && -z ${ZSH_EXECUTION_STRING+x} && -z ${_ZSH_SYNC_INIT:-} && -t 0 && -t 1 ]]; then
+    _zsh_defer_enabled=1
+fi
+
+typeset -gA _zsh_init_keys=()
+[[ -r "$_zsh_init_cache_dir/keys.zsh" ]] && source "$_zsh_init_cache_dir/keys.zsh"
+
+_zsh_save_init_keys() {
+    local tmp="$_zsh_init_cache_dir/keys.zsh.tmp.$$" k
+    {
+        print -r -- 'typeset -gA _zsh_init_keys=()'
+        for k in ${(k)_zsh_init_keys}; do
+            printf '_zsh_init_keys[%s]=%s\n' "$k" "${(qq)_zsh_init_keys[$k]}"
+        done
+    } >| "$tmp" && mv -f -- "$tmp" "$_zsh_init_cache_dir/keys.zsh" || {
+        rm -f -- "$tmp"
+        return 1
+    }
+    zcompile "$_zsh_init_cache_dir/keys.zsh" 2>/dev/null || rm -f -- "$_zsh_init_cache_dir/keys.zsh.zwc"
+}
+
+# Source a cached, byte-compiled tool init script; regenerate atomically whenever
+# the resolved binary path/mtime, watched config files, or generator args change.
+_source_cached_init() {
+    local name=$1 watch=$2 bin=$3 gen_fn=$4
+    shift 4
+
+    local bin_path=${commands[$bin]-}
+    [[ -n $bin_path ]] || return 1
+
+    local real_bin=${bin_path:A} w
+    local -a mtime wmtime
+    zstat -A mtime +mtime -- "$real_bin" 2>/dev/null
+    local key="${real_bin}|${mtime[1]-}|$*"
+    if [[ -n $watch ]]; then
+        for w in ${(s.:.)watch}; do
+            wmtime=()
+            [[ -e $w ]] && zstat -A wmtime +mtime -- "$w" 2>/dev/null
+            key+="|${w}:${wmtime[1]-}"
+        done
+    fi
+
+    local cache="$_zsh_init_cache_dir/${name}.zsh"
+    if [[ ! -s $cache || ${_zsh_init_keys[$name]-} != $key ]]; then
+        local tmp="$cache.tmp.$$"
+        if ! "$gen_fn" "$@" >| "$tmp" || [[ ! -s $tmp ]]; then
+            rm -f -- "$tmp"
+            print -u2 -- "zsh: $name initialization failed"
+            return 1
+        fi
+        if ! mv -f -- "$tmp" "$cache"; then
+            rm -f -- "$tmp"
+            print -u2 -- "zsh: $name initialization failed"
+            return 1
+        fi
+        zcompile "$cache" 2>/dev/null || rm -f -- "$cache.zwc"
+        _zsh_init_keys[$name]=$key
+        _zsh_save_init_keys
+    elif [[ ! -f "$cache.zwc" || $cache -nt "$cache.zwc" ]]; then
+        zcompile "$cache" 2>/dev/null || rm -f -- "$cache.zwc"
+    fi
+
+    if ! source "$cache"; then
+        print -u2 -- "zsh: $name initialization produced invalid shell code"
+        return 1
+    fi
+}
+
+_zsh_gen_cmd() {
+    command "$@" 2>/dev/null
+}
+
+# Generate a path-independent mise activation script so cached output stays valid
+# across different inherited PATH values while still running _mise_hook --force.
+_zsh_gen_mise() {
+    local out line
+    local -i seen_shell=0
+    out=$(env -u MISE_SHELL -u __MISE_DIFF -u __MISE_SESSION -u __MISE_ORIG_PATH \
+        command mise activate zsh 2>/dev/null) || return 1
+    [[ -n $out ]] || return 1
+
+    print -r -- 'if [[ -z ${__MISE_ORIG_PATH:-} ]]; then'
+    print -r -- '  export __MISE_ORIG_PATH="$PATH"'
+    print -r -- 'fi'
+    print -r -- 'path=("${XDG_DATA_HOME:-$HOME/.local/share}/mise/shims" $path)'
+
+    for line in "${(@f)out}"; do
+        if (( ! seen_shell )); then
+            [[ $line == 'export MISE_SHELL=zsh' ]] && seen_shell=1 || continue
+        fi
+        print -r -- "$line"
+    done
+    (( seen_shell ))
+}
+
+# Generate Starship init with a pre-expanded PROMPT2 (avoids a startup fork) and
+# skip RPROMPT when starship.toml has no right_format (avoids a per-prompt fork).
+_zsh_gen_starship() {
+    local out p2 line
+    local -i has_right=0
+    out=$(command starship init zsh 2>/dev/null) || return 1
+    [[ -n $out ]] || return 1
+    p2=$(STARSHIP_SHELL=zsh TERM=xterm-256color command starship prompt --continuation 2>/dev/null) || p2=""
+
+    if [[ -n ${STARSHIP_CONFIG:-} && -r $STARSHIP_CONFIG ]]; then
+        command grep -Eq '^[[:space:]]*right_format[[:space:]]*=' "$STARSHIP_CONFIG" && has_right=1
+    else
+        has_right=1
+    fi
+
+    for line in "${(@f)out}"; do
+        if [[ $line == 'PROMPT2='*'prompt --continuation'* ]]; then
+            print -r -- "PROMPT2=${(q+)p2}"
+        elif (( ! has_right )) && [[ $line == 'RPROMPT='* ]]; then
+            print -r -- "RPROMPT=''"
+        else
+            print -r -- "$line"
+        fi
+    done
+}
+
+# Pure-Zsh RFC 9562 UUIDv7 (32 lowercase hex chars) to avoid forking `atuin uuid`.
+_zsh_uuidv7() {
+    local -i ms=$(( int(EPOCHREALTIME * 1000) ))
+    local -i r1=$(( (RANDOM & 0xfff) | 0x7000 ))
+    local -i r2=$(( (RANDOM & 0x3fff) | 0x8000 ))
+    local -i r3=$(( ((RANDOM & 0x7fff) << 1) | (RANDOM & 1) ))
+    local -i r4=$(( ((RANDOM & 0x7fff) << 1) | (RANDOM & 1) ))
+    local -i r5=$(( ((RANDOM & 0x7fff) << 1) | (RANDOM & 1) ))
+    printf -v REPLY '%012x%04x%04x%04x%04x%04x' "$ms" "$r1" "$r2" "$r3" "$r4" "$r5"
+}
+
+# ── Config modules ────────────────────────────────────────────────────────────
+# Source only files named NN-*.zsh. Zsh expands this glob lexically, which is
+# numeric order because the prefix is exactly two digits. Modules below 50 run
+# before compinit; modules 50 and above run afterwards.
+_source_rc_modules() {
+    local min=$1 max=$2 module number
+
+    for module in "$ZDOTDIR"/rc.d/<0-9><0-9>-*.zsh(N); do
+        number=${${module:t}%%-*}
+        (( 10#$number >= min && 10#$number <= max )) || continue
+        source "$module" || return
+    done
+}
+
+_source_rc_modules 0 49 || return
+
+# ── Completion system & completionctl ─────────────────────────────────────────
+
+_zsh_compdump="$_zsh_cache_dir/zcompdump-${ZSH_VERSION}"
+_zsh_compinit_stamp="$_zsh_cache_dir/compinit-full-run-${ZSH_VERSION}.stamp"
+
+_zsh_run_compinit() {
+    autoload -Uz compinit
+    local -i needs_rebuild=0
+    local comp_dir
+    if [[ ! -s $_zsh_compdump || ! -f $_zsh_compinit_stamp ]]; then
+        needs_rebuild=1
+    else
+        for comp_dir in \
+            "${_zsh_completion_dirs[@]}" \
+            "$ZDOTDIR/completions" \
+            "$ZDOTDIR/functions" \
+            "${XDG_DATA_HOME:-$HOME/.local/share}/zsh/site-functions"; do
+            if [[ -d $comp_dir && $comp_dir -nt $_zsh_compinit_stamp ]]; then
+                needs_rebuild=1
+                break
+            fi
+        done
+    fi
+
+    if (( needs_rebuild )); then
+        rm -f -- "$_zsh_compdump" "$_zsh_compdump.zwc"
+        compinit -d "$_zsh_compdump"
+        : >| "$_zsh_compinit_stamp"
+        zcompile "$_zsh_compdump" 2>/dev/null || rm -f -- "$_zsh_compdump.zwc"
+    else
+        compinit -C -d "$_zsh_compdump"
+        if [[ ! -f "$_zsh_compdump.zwc" || $_zsh_compdump -nt "$_zsh_compdump.zwc" ]]; then
+            ( zcompile "$_zsh_compdump" 2>/dev/null ) &!
+        fi
+    fi
+}
+
+if (( _zsh_defer_enabled )); then
+    # Stub _comps and compdef until real compinit runs on the first ZLE tick.
+    # This prevents tools like `mise hook-env` from running an uncached `compinit -i`
+    # and queues any early `compdef` registrations (mise, zoxide, local) for replay.
+    typeset -gA _comps=()
+    typeset -ga _zsh_deferred_compdefs=()
+    compdef() {
+        _zsh_deferred_compdefs+=("$#" "$@")
+    }
+else
+    _zsh_run_compinit
+fi
+
+# completionctl delegates to the binary and refreshes this shell after mutations,
+# using the same dump and stamp paths as the compinit policy above. The exported
+# search dirs let it detect definitions ours would shadow (e.g. Homebrew's).
+if (( $+commands[completionctl] )); then
+    export COMPLETIONCTL_SEARCH_DIRS=${(j<:>)_zsh_completion_dirs}
+    _source_cached_init completionctl "" completionctl _zsh_gen_cmd \
+        completionctl init zsh --dump "$_zsh_compdump" --stamp "$_zsh_compinit_stamp"
+fi
+
+# ── Key bindings ──────────────────────────────────────────────────────────────
+# Loaded after zsh/complist so that the menuselect keymap is available.
+
+_source_rc_modules 50 59 || return
+
+# ── Tool integrations ─────────────────────────────────────────────────────────
+# Each tool is only initialised when it is installed.
+
+# mise — polyglot dev tool, env var, and task manager (handles [secrets.fnox]).
+if (( $+commands[mise] )); then
+    _source_cached_init mise "" mise _zsh_gen_mise mise activate zsh
+fi
+
+# Atuin — record structured history and provide daemon-backed Ctrl-R search.
+# Keep native prefix search on up/down arrows and in-memory history autosuggestions.
+if (( $+commands[atuin] )); then
+    if [[ -z ${ATUIN_SESSION:-} || ${ATUIN_SHLVL:-} != $SHLVL ]]; then
+        _zsh_uuidv7
+        export ATUIN_SESSION=$REPLY
+        export ATUIN_SHLVL=$SHLVL
+        unset REPLY
+    fi
+    _source_cached_init atuin "${XDG_CONFIG_HOME:-$HOME/.config}/atuin/config.toml" \
+        atuin _zsh_gen_cmd atuin init zsh --disable-up-arrow
+    ZSH_AUTOSUGGEST_STRATEGY=(history)
+fi
+
+# zoxide — frecency-based directory jumping; use z/zi instead of cd.
+if (( $+commands[zoxide] )); then
+    _source_cached_init zoxide "" zoxide _zsh_gen_cmd zoxide init zsh
+fi
+
+# Ghostty shell integration
+_ghostty_integration="$GHOSTTY_RESOURCES_DIR/shell-integration/zsh/ghostty-integration"
+if [[ -n $GHOSTTY_RESOURCES_DIR && -r $_ghostty_integration ]]; then
+    source "$_ghostty_integration"
+fi
+unset _ghostty_integration
+
+# Rex terminal shell integration (only active inside a Rex pane)
+_rex_integration="${XDG_CONFIG_HOME:-$HOME/.config}/rex/integrations/rex.zsh"
+if [[ -n ${REX_BLOCK:-} && -r $_rex_integration ]]; then
+    source "$_rex_integration"
+fi
+unset _rex_integration
+
+# Starship — prompt init runs after widget integrations.
+if (( $+commands[starship] )); then
+    _source_cached_init starship "${STARSHIP_CONFIG:-}" starship _zsh_gen_starship \
+        starship init zsh
+fi
+
+# ── Local overrides ───────────────────────────────────────────────────────────
+# Machine-specific config; not tracked in git. Sourced before deferred plugins
+# so local zstyles/options take effect and overrides stay predictable.
+
+if [[ -r "$ZDOTDIR/99-local.zsh" ]]; then
+    source "$ZDOTDIR/99-local.zsh"
+fi
+
+# ── fzf, ZLE plugins, and deferred completion init ────────────────────────────
+_zsh_init_zle_plugins() {
+    local -i deferred=${1:-0}
+
+    if (( deferred )); then
+        unfunction compdef 2>/dev/null
+        unset _comps
+        _zsh_run_compinit
+        # Replay any compdef calls captured before real compinit ran.
+        local -i idx=1 argc
+        while (( idx <= ${#_zsh_deferred_compdefs} )); do
+            argc=${_zsh_deferred_compdefs[idx]}
+            (( argc > 0 )) && compdef "${_zsh_deferred_compdefs[idx+1,idx+argc]}"
+            (( idx += argc + 1 ))
+        done
+    fi
+
+    # fzf — Ctrl-T (files), Alt-C (dirs), **<Tab>; leave Ctrl-R to Atuin when installed.
+    if (( $+commands[fzf] )); then
+        if (( $+commands[atuin] )); then
+            () {
+                local FZF_CTRL_R_COMMAND=""
+                _source_cached_init fzf "" fzf _zsh_gen_cmd fzf --zsh
+            }
+        else
+            _source_cached_init fzf "" fzf _zsh_gen_cmd fzf --zsh
+        fi
+    fi
+
+    # Plugins (fzf-tab wraps Tab after fzf; zsh-autosuggestions wraps widgets).
+    _source_rc_modules 60 99
+
+    # Syntax highlighting must load last so it wraps all other widgets.
+    [[ -r "$ZDOTDIR/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]] &&
+        source "$ZDOTDIR/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+
+    # When deferred past the first precmd, activate autosuggestions and highlight now.
+    if (( deferred )); then
+        (( $+functions[_zsh_autosuggest_start] )) && _zsh_autosuggest_start
+        [[ -n ${BUFFER:-} ]] && (( $+functions[_zsh_highlight] )) && _zsh_highlight
+    fi
+
+    unset _zsh_cache_dir _zsh_init_cache_dir _zsh_init_keys _zsh_defer_enabled \
+          _zsh_compdump _zsh_compinit_stamp _zsh_completion_dirs _zsh_deferred_compdefs
+    unfunction _source_rc_modules _zsh_save_init_keys _source_cached_init \
+               _zsh_gen_cmd _zsh_gen_mise _zsh_gen_starship _zsh_uuidv7 \
+               _zsh_run_compinit _zsh_init_zle_plugins _zsh_run_deferred 2>/dev/null
+}
+
+_zsh_run_deferred() {
+    local fd=$1
+    zle -F "$fd"
+    exec {fd}<&-
+    _zsh_init_zle_plugins 1
+}
+
+if (( _zsh_defer_enabled )); then
+    exec {_zsh_defer_fd}< <(:)
+    zle -F "$_zsh_defer_fd" _zsh_run_deferred
+    unset _zsh_defer_fd
+else
+    _zsh_init_zle_plugins 0
+fi

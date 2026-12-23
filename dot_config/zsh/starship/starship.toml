@@ -1,0 +1,106 @@
+# ==========================================
+# Starship Prompt - CLI Coding Preset
+# Location: ~/.config/zsh/starship/starship.toml
+# ==========================================
+
+# Main prompt layout:
+# 1) path + git context (repo only)
+# 2) prompt character
+format = """
+$directory\
+[](fg:#3b4964 bg:#24283b)\
+$git_branch\
+$git_state\
+$git_status\
+$git_metrics\
+[](fg:#24283b)\
+$line_break\
+$character"""
+add_newline = false
+
+# ==========================================
+# Path
+# ==========================================
+[directory]
+truncation_length = 3
+truncate_to_repo = false
+style = "bold fg:#c0caf5 bg:#3b4964"
+format = "[ $path ]($style)"
+read_only = " 󰌾"
+
+# ==========================================
+# Git Context (shown only inside repos)
+# ==========================================
+[git_branch]
+symbol = " "
+style = "bold fg:#bb9af7 bg:#24283b"
+format = "[ $symbol$branch(:$remote_branch) ]($style)"
+
+[git_status]
+ignore_submodules = true
+style = "bold fg:#f7768e bg:#24283b"
+format = '[(*$conflicted$untracked$modified$staged$renamed$deleted$typechanged )($ahead_behind)]($style)'
+conflicted = "\u200B"
+untracked = "\u200B"
+modified = "\u200B"
+staged = "\u200B"
+renamed = "\u200B"
+deleted = "\u200B"
+typechanged = "\u200B"
+ahead = "⇡${count} "
+behind = "⇣${count} "
+diverged = "⇣${behind_count}⇡${ahead_count} "
+stashed = ""
+
+[git_state]
+style = "bold fg:#e0af68 bg:#24283b"
+format = '[$state( $progress_current/$progress_total) ]($style)'
+
+[git_metrics]
+disabled = true
+only_nonzero_diffs = true
+added_style = "bold fg:#9ece6a bg:#24283b"
+deleted_style = "bold fg:#f7768e bg:#24283b"
+format = '([ +$added]($added_style))([ -$deleted]($deleted_style))'
+
+# ==========================================
+# Prompt Symbol
+# ==========================================
+[character]
+success_symbol = "[❱](bold #7dcfff)"
+error_symbol = "[❱](bold #f7768e)"
+vimcmd_symbol = "[❰](bold #7dcfff)"
+
+# ==========================================
+# Noise Reduction (disable language/version modules)
+# Re-enable any module by setting disabled = false
+# ==========================================
+[nodejs]
+disabled = true
+
+[python]
+disabled = true
+
+[package]
+disabled = true
+
+[golang]
+disabled = true
+
+[rust]
+disabled = true
+
+[java]
+disabled = true
+
+[php]
+disabled = true
+
+[ruby]
+disabled = true
+
+[terraform]
+disabled = true
+
+[docker_context]
+disabled = true
