@@ -3,6 +3,7 @@
 .coderabbit.yaml
 .github
 .gitignore
+LICENSE
 README.md
 hk.pkl
 mise.toml

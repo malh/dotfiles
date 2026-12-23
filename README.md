@@ -26,7 +26,7 @@
 | **History** | `~/.config/atuin/config.toml` | Atuin daemon-backed fuzzy search, workspace-first filters, AI threads |
 
 > [!NOTE]
-> Repository-only files (`.betterleaks.toml`, `.coderabbit.yaml`, `.github/`, `hk.pkl`, `mise.toml`, `README.md`) are listed in `.chezmoiignore` and are never deployed into `$HOME`.
+> Repository-only files (`.betterleaks.toml`, `.coderabbit.yaml`, `.github/`, `hk.pkl`, `LICENSE`, `mise.toml`, `README.md`) are listed in `.chezmoiignore` and are never deployed into `$HOME`.
 
 ---
 
