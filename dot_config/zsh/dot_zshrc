@@ -236,7 +236,7 @@ _zsh_run_compinit() {
 
     if (( needs_rebuild )); then
         rm -f -- "$_zsh_compdump" "$_zsh_compdump.zwc"
-        compinit -d "$_zsh_compdump"
+        compinit -i -d "$_zsh_compdump"
         : >| "$_zsh_compinit_stamp"
         zcompile "$_zsh_compdump" 2>/dev/null || rm -f -- "$_zsh_compdump.zwc"
     else

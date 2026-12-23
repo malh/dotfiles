@@ -12,5 +12,9 @@ export XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
 # Redirect all remaining startup files to ~/.config/zsh.
 export ZDOTDIR="$XDG_CONFIG_HOME/zsh"
 
+# Skip Debian/Ubuntu's global /etc/zsh/zshrc compinit; .zshrc manages a
+# compiled, staleness-checked zcompdump instead.
+skip_global_compinit=1
+
 # Load non-interactive managed config.
 [[ -r "$ZDOTDIR/.zshenv" ]] && source "$ZDOTDIR/.zshenv"
