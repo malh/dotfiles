@@ -19,7 +19,9 @@ fail() { print -u2 -r -- "FAIL: $1"; exit 1; }
 
 # ── 1. Hermetic chezmoi apply into clean $TMP_HOME ────────────────────────────
 print -- "=== 1. Hermetic chezmoi apply ==="
-CHEZMOI_SKIP_HOOKS=1 chezmoi apply \
+: > "$TMP_HOME/.chezmoi-test.toml"
+HOME="$TMP_HOME" CHEZMOI_SKIP_HOOKS=1 chezmoi apply \
+  --config "$TMP_HOME/.chezmoi-test.toml" \
   --source "$REPO_ROOT" \
   --destination "$TMP_HOME" \
   --persistent-state "$TMP_HOME/.chezmoistate.boltdb" \

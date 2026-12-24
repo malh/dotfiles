@@ -9,11 +9,8 @@ Current load order is managed by `rc.d/60-plugins.zsh`:
 3. tool integrations from `.zshrc`
 4. `zsh-syntax-highlighting` last, after widget integrations
 
-These directories are Git submodules. Initialize them after cloning with:
+chezmoi downloads these directories from the commits pinned in
+`.chezmoiexternal.toml`; `chezmoi apply` installs them.
 
-```zsh
-git submodule update --init --recursive
-```
-
-Update them deliberately with `git submodule update --remote --merge`, then review
-and commit the changed submodule pointers in the parent repository.
+To update them, run `mise run bump-plugins` in the dotfiles repo, review and commit
+the new commit hashes, then run `chezmoi apply --refresh-externals`.

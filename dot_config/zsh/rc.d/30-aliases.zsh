@@ -246,7 +246,7 @@ afunc() {
 _clip_copy() {
   if (( $+commands[pbcopy] )); then
     pbcopy
-  elif (( $+commands[wl-copy] )); then
+  elif [[ -n ${WAYLAND_DISPLAY:-} ]] && (( $+commands[wl-copy] )); then
     wl-copy
   elif (( $+commands[xclip] )); then
     xclip -selection clipboard
@@ -261,7 +261,7 @@ _clip_copy() {
 _clip_paste() {
   if (( $+commands[pbpaste] )); then
     pbpaste
-  elif (( $+commands[wl-paste] )); then
+  elif [[ -n ${WAYLAND_DISPLAY:-} ]] && (( $+commands[wl-paste] )); then
     wl-paste --no-newline
   elif (( $+commands[xclip] )); then
     xclip -selection clipboard -o
@@ -301,7 +301,13 @@ cppath() { print -rn -- "${1:A}" | _clip_copy; }
 cdpaste() { cd -- "$(_clip_paste)"; }
 #@desc Open the clipboard contents as a path or URL.
 # Open the clipboard contents as a path or URL with the default OS app.
-openpaste() { _sys_open -- "$(_clip_paste)"; }
+# Older xdg-open rejects `--`, so make a leading dash a relative path instead.
+openpaste() {
+  local target
+  target=$(_clip_paste) || return
+  [[ $target == -* ]] && target="./$target"
+  _sys_open "$target"
+}
 #@desc Re-run the previous command and copy its stdout to the clipboard.
 # Re-run the previous command and copy its stdout to the clipboard.
 # This copies output, not the command text itself.
