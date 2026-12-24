@@ -20,18 +20,22 @@ for _d in \
 done
 export COMPLETIONCTL_SEARCH_DIRS=${(j<:>)_search_dirs}
 
+typeset _mise_data="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}"
+
 # Ensure mise shims are on PATH so newly installed binaries can be invoked.
-export PATH="$HOME/.local/share/mise/shims:$PATH"
+export PATH="$_mise_data/shims:$PATH"
 
 typeset -a install_paths=()
 if [[ ${1:-} == --all ]]; then
-  for _d in "$HOME"/.local/share/mise/installs/*/*(/N); do
+  for _d in "$_mise_data"/installs/*/*(/N); do
     [[ -L $_d ]] && continue
     install_paths+=("$_d")
   done
 else
   [[ -n ${MISE_INSTALLED_TOOLS:-} && $MISE_INSTALLED_TOOLS != "[]" ]] || exit 0
   install_paths=("${(@f)$(print -r -- "$MISE_INSTALLED_TOOLS" | jq -r '.[] | .install_path // empty')}")
+  # mise runs postinstall before it creates shims for newly installed tools.
+  (( $+commands[mise] )) && mise reshim >/dev/null 2>&1
 fi
 
 (( ${#install_paths} )) || exit 0
@@ -48,7 +52,7 @@ for _dir in "${install_paths[@]}"; do
     _bin=${_bin_path:t}
     [[ -n $_bin && -z ${seen[$_bin]:-} ]] || continue
     # Only process executables that mise actually exposes as a shim.
-    [[ -x "$HOME/.local/share/mise/shims/$_bin" ]] || continue
+    [[ -x "$_mise_data/shims/$_bin" ]] || continue
     seen[$_bin]=1
 
     if [[ -e "$_comp_dir/_$_bin" ]]; then

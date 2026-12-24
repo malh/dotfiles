@@ -49,8 +49,11 @@ vim.cmd.colorscheme("default")
 
 -- Defer clipboard setup so startup never pays provider probe latency.
 vim.schedule(function()
-	vim.o.clipboard = "unnamedplus"
-	if vim.env.SSH_TTY then
+	-- Runs after local.lua, so keep any clipboard settings made there.
+	if not vim.api.nvim_get_option_info2("clipboard", {}).was_set then
+		vim.o.clipboard = "unnamedplus"
+	end
+	if vim.env.SSH_TTY and vim.g.clipboard == nil then
 		vim.g.clipboard = "osc52"
 	end
 end)
@@ -111,7 +114,11 @@ vim.api.nvim_create_autocmd("FileType", {
 
 vim.api.nvim_create_autocmd("VimResized", {
 	group = group,
-	command = "tabdo wincmd =",
+	callback = function()
+		local tab = vim.api.nvim_get_current_tabpage()
+		vim.cmd("tabdo wincmd =")
+		vim.api.nvim_set_current_tabpage(tab)
+	end,
 })
 
 -- ── Plugins (native vim.pack, pinned in nvim-pack-lock.json) ─────────────────
