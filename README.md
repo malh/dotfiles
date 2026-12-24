@@ -56,6 +56,7 @@ Optional extras:
   mise trust && mise install
   mise exec -- hk install
   ```
+- **GitHub CLI login** (needed once for `mise run pr`): `gh auth login`
 
 ---
 

@@ -38,7 +38,7 @@ case "$branch" in
     ;;
 esac
 git push -u origin "$branch"
-url=$(gh pr list --head "$branch" --state open --json url --jq '.[].url')
+url=$(gh pr list --head "$branch" --state open --json url,isCrossRepository --jq '.[] | select(.isCrossRepository | not) | .url')
 if [ -z "$url" ]; then
   url=$(gh pr create --base main --head "$branch" --fill)
 fi
