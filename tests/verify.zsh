@@ -48,6 +48,7 @@ for expected in \
   .config/zsh/rc.d/60-plugins.zsh \
   .config/zsh/plugins/fzf-tab/fzf-tab.plugin.zsh \
   .config/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.plugin.zsh \
+  .config/zsh/plugins/zsh-vi-mode/zsh-vi-mode.plugin.zsh \
   .config/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
   .config/rex/init.lua \
   .config/rex/bin/rex-status \
@@ -67,6 +68,7 @@ done
 [[ -x "$TMP_HOME/.local/bin/mise-sync-completions" ]] || fail "mise-sync-completions not executable"
 [[ -x "$TMP_HOME/.local/bin/git-diff-pager" ]] || fail "git-diff-pager not executable"
 [[ -x "$TMP_HOME/.config/rex/bin/rex-status" ]] || fail "rex-status not executable"
+[[ ! -e "$TMP_HOME/.config/zsh/plugins/zsh-vi-mode/tests" ]] || fail "Plugin tests/ was not excluded by .chezmoiexternal.toml"
 [[ ! -e "$TMP_HOME/.config/zsh/plugins/zsh-syntax-highlighting/images" ]] || fail "Plugin images/ was not excluded by .chezmoiexternal.toml"
 pass "all managed files, externals, symlinks, and executables verified"
 
@@ -90,11 +92,14 @@ if ! env -i HOME="$TMP_HOME" USER="${USER:-tester}" LOGNAME="${USER:-tester}" SH
     check "alias index" "alias | grep -q mkcd" || exit 1
     check "afunc index" "afunc | grep -q reload" || exit 1
     check "up-arrow prefix search" "[[ \$(bindkey -M viins \"^[[A\") == *up-line-or-beginning-search ]]" || exit 1
+    check "ctrl-p prefix search" "[[ \$(bindkey -M viins \"^P\") == *up-line-or-beginning-search ]]" || exit 1
+    check "zsh-vi-mode initialized" "[[ \${ZVM_INIT_DONE:-} == true && \${ZVM_CURSOR_STYLE_ENABLED:-} == false ]]" || exit 1
     check "tab -> fzf-tab-complete" "[[ \$(bindkey -M viins \"^I\") == *fzf-tab-complete ]]" || exit 1
     check "menuselect vi nav" "[[ \$(bindkey -M menuselect h) == *vi-backward-char ]]" || exit 1
-    check "autosuggest strategy" "[[ \"\${ZSH_AUTOSUGGEST_STRATEGY[*]}\" == history ]]" || exit 1
+    check "autosuggest strategy" "[[ \"\${ZSH_AUTOSUGGEST_STRATEGY[*]}\" == \"history completion\" ]]" || exit 1
+    check "autosuggest max buffer" "[[ \${ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE:-} == 20 ]]" || exit 1
     check "zsh-syntax-highlighting" "[[ -n \${ZSH_HIGHLIGHT_VERSION:-} ]]" || exit 1
-    check "no leaked init helpers" "(( ! \$+functions[_source_cached_init] && ! \$+functions[_zsh_run_deferred] ))" || exit 1
+    check "no leaked init helpers" "(( ! \$+functions[_source_cached_init] && ! \$+functions[_zsh_run_deferred] && ! \$+functions[_zsh_init_atuin] ))" || exit 1
   ' 2>"$stderr_file"; then
   cat "$stderr_file" >&2
   fail "Interactive Zsh behavioral assertion failed"
@@ -115,6 +120,63 @@ env -i HOME="$TMP_HOME" USER="${USER:-tester}" LOGNAME="${USER:-tester}" SHELL="
   ' 2>"$stderr_file"
 [[ ! -s $stderr_file ]] || { cat "$stderr_file" >&2; fail "Rex Zsh integration emitted stderr"; }
 pass "Rex shell integration activates cleanly under REX_BLOCK"
+
+# Verify Atuin + zsh-vi-mode + zsh-autosuggestions integration hermetically
+stub_bin="$TMP_HOME/.stub-bin"
+mkdir -p -- "$stub_bin"
+cat <<'EOF' > "$stub_bin/atuin"
+#!/bin/sh
+if [ "$1" = "init" ] && [ "$2" = "zsh" ]; then
+  cat <<'ZEOF'
+_zsh_autosuggest_strategy_atuin() {
+  suggestion=""
+}
+if [ -n "${ZSH_AUTOSUGGEST_STRATEGY:-}" ]; then
+  ZSH_AUTOSUGGEST_STRATEGY=("atuin" "${ZSH_AUTOSUGGEST_STRATEGY[@]}")
+else
+  ZSH_AUTOSUGGEST_STRATEGY=("atuin")
+fi
+_atuin_search() { :; }
+_atuin_search_viins() { :; }
+zle -N atuin-search _atuin_search
+zle -N atuin-search-viins _atuin_search_viins
+bindkey -M emacs '^r' atuin-search
+bindkey -M viins '^r' atuin-search-viins
+bindkey -M vicmd '/' atuin-search
+ZEOF
+fi
+EOF
+chmod +x "$stub_bin/atuin"
+
+if ! env -i HOME="$TMP_HOME" USER="${USER:-tester}" LOGNAME="${USER:-tester}" SHELL="$(whence -p zsh)" \
+  TERM=xterm-256color PATH="$stub_bin:/usr/bin:/bin:/usr/sbin:/sbin" \
+  zsh -l -i -c '
+    check() {
+      if ! eval "$2"; then
+        print -u2 -r -- "ASSERT FAILED: $1"
+        return 1
+      fi
+    }
+    check "zvm initialized with atuin" "[[ \${ZVM_INIT_DONE:-} == true ]]" || exit 1
+    check "atuin hooked into zvm_after_init_commands" "(( \${zvm_after_init_commands[(Ie)_zsh_init_atuin]} ))" || exit 1
+    check "atuin autosuggest strategy" "[[ \"\${ZSH_AUTOSUGGEST_STRATEGY[*]}\" == \"atuin history completion\" ]]" || exit 1
+    check "viins Ctrl-R -> atuin-search-viins" "[[ \$(bindkey -M viins \"^R\") == *atuin-search-viins ]]" || exit 1
+    check "vicmd / -> atuin-search" "[[ \$(bindkey -M vicmd \"/\") == *atuin-search ]]" || exit 1
+    check "viins up-arrow preserved" "[[ \$(bindkey -M viins \"^[[A\") == *up-line-or-beginning-search ]]" || exit 1
+    check "viins Ctrl-P preserved" "[[ \$(bindkey -M viins \"^P\") == *up-line-or-beginning-search ]]" || exit 1
+    reload
+    check "reload preserves autosuggest strategy without duplicates" "[[ \"\${ZSH_AUTOSUGGEST_STRATEGY[*]}\" == \"atuin history completion\" ]]" || exit 1
+    check "reload preserves viins Ctrl-R" "[[ \$(bindkey -M viins \"^R\") == *atuin-search-viins ]]" || exit 1
+  ' 2>"$stderr_file"; then
+  cat "$stderr_file" >&2
+  fail "Atuin + zsh-vi-mode integration check failed"
+fi
+if [[ -s $stderr_file ]]; then
+  cat "$stderr_file" >&2
+  fail "Atuin + zsh-vi-mode check emitted stderr"
+fi
+rm -rf -- "$stub_bin"
+pass "Atuin + zsh-vi-mode + zsh-autosuggestions integration verified"
 
 # Verify reload works cleanly
 env -i HOME="$TMP_HOME" USER="${USER:-tester}" LOGNAME="${USER:-tester}" SHELL="$(whence -p zsh)" \

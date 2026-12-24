@@ -32,7 +32,7 @@
 # auto_sync = true
 
 ## enable or disable automatic update checks
-# update_check = true
+update_check = false
 
 ## address of the sync server
 # sync_address = "https://api.atuin.sh"
@@ -180,14 +180,14 @@ filter_mode = "workspace"
 history_format = "{time}\t{directory}\t{host}\t{command}\t{duration}"
 
 ## Defaults to false. If enabled, when triggered after &&, || or |, Atuin will complete commands to chain rather than replace the current line.
-# command_chaining = false
+command_chaining = true
 
 ## This specifies the keymap on the startup of `atuin search`. If this is set
 ## to "auto", the startup keymap mode in the Atuin search is automatically
 ## selected based on the shell's keymap where the keybinding is defined. If
 ## this is set to "emacs", "vim-insert", or "vim-normal", the startup keymap
 ## mode in the Atuin search is forced to be the specified one.
-# keymap_mode = "emacs"
+keymap_mode = "auto"
 
 ## Cursor style in each keymap mode. If specified, the cursor style is changed
 ## in entering the cursor shape. Available values are "default" and
@@ -257,10 +257,8 @@ history_format = "{time}\t{directory}\t{host}\t{command}\t{duration}"
 # accept_with_backspace = false
 
 [sync]
-# Enable sync v2 by default
-# This ensures that sync v2 is enabled for new installs only
-# In a later release it will become the default across the board
-records = true
+## Record-based sync v2 is the default in modern Atuin (`mode = "full"`).
+# mode = "full"
 
 [preview]
 ## which preview strategy to use to calculate the preview height (respects max_preview_height).
@@ -339,9 +337,6 @@ filters = ["workspace", "directory", "host", "session", "global"]
 # height = "60%"
 
 [ui]
-
-[ai]
-enabled = true
 ## Columns to display in the interactive search, from left to right.
 ## The selection indicator (" > ") is always shown first implicitly.
 ##
@@ -381,6 +376,9 @@ enabled = true
 ##
 ## Make directory expand instead of command:
 # columns = ["duration", "time", { type = "directory", expand = true }, { type = "command", expand = false }]
+
+[ai]
+enabled = true
 
 [threads]
 enabled = true

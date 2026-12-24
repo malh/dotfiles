@@ -17,6 +17,21 @@ stripComponents = 1
 refreshPeriod = "168h"
 exclude = ["*/spec/**", "*/.github/**", "*/Dockerfile", "*/Gemfile*"]
 
+[".config/zsh/plugins/zsh-vi-mode"]
+type = "archive"
+url = "https://github.com/jeffreytse/zsh-vi-mode/archive/6c9ff53d8211503f5a83e1833b67dd094812caf0.tar.gz"
+exact = true
+stripComponents = 1
+refreshPeriod = "168h"
+exclude = [
+  "*/tests/**",
+  "*/.github/**",
+  "*/docs/**",
+  "*/examples/**",
+  "*/Makefile",
+  "*/package*.json",
+]
+
 [".config/zsh/plugins/zsh-syntax-highlighting"]
 type = "archive"
 url = "https://github.com/zsh-users/zsh-syntax-highlighting/archive/0c549153c86faeac6078497c9c34a4abb11da001.tar.gz"
