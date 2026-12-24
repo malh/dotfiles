@@ -70,7 +70,7 @@ tries=0
 while [ "$tries" -lt "${PR_REVIEW_TRIES:-45}" ]; do
   tries=$((tries + 1))
   sleep "${PR_REVIEW_INTERVAL:-20}"
-  state=$(review_state || echo unknown)
+  state=$(review_state) || continue
   # Ignore an earlier failed result until the new review replaces it.
   if [ "$state" != "$previous" ]; then
     previous=""
