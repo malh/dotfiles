@@ -10,7 +10,6 @@
 #   rc.d/50-bindings.zsh     key bindings and ZLE widgets     ← after zsh/complist
 #   [mise activate]          polyglot dev tool & env manager  ← cached wrapper + hook
 #   [completionctl init]     completion manager wrapper       ← after mise, cached + compiled
-#   [atuin init]             daemon history & Ctrl-R search   ← cached + pure-zsh UUIDv7
 #   [zoxide init]            frecency cd                      ← cached + compiled
 #   [ghostty/rex integration] terminal shell integrations
 #   [starship init]          prompt                           ← cached + static PROMPT2
@@ -18,6 +17,8 @@
 #
 #   Deferred on first ZLE idle tick in interactive terminals (synchronous otherwise):
 #   [compinit]               loads compiled zcompdump + replays queued compdefs
+#   [zsh-vi-mode]            vi mode plugin                   ← ZVM_INIT_MODE=sourcing
+#   [atuin init]             via zvm_after_init_commands      ← cached + pure-zsh UUIDv7 + autosuggest
 #   [fzf --zsh]              fzf key bindings and completion  ← before fzf-tab
 #   rc.d/60-plugins.zsh      plugin loader (fzf-tab, zsh-autosuggestions)
 #   [zsh-syntax-highlighting]                                 ← last, wraps all widgets
@@ -30,8 +31,8 @@
 setopt AUTO_CD              # type a directory name to cd into it
 setopt INTERACTIVE_COMMENTS # allow # comments in interactive shells
 
-# Native history remains available for prefix search, autosuggestions, and as a
-# fallback when Atuin is unavailable. Atuin records alongside it when installed.
+# Native history remains available for prefix search and as a fallback for
+# autosuggestions and Ctrl-R when Atuin is unavailable. Atuin records alongside it.
 setopt EXTENDED_HISTORY      # save timestamp and duration with each entry
 setopt APPEND_HISTORY        # append to the history file rather than overwriting
 setopt INC_APPEND_HISTORY    # write entries immediately, not on shell exit
@@ -282,9 +283,15 @@ if (( $+commands[completionctl] )); then
         completionctl init zsh --dump "$_zsh_compdump" --stamp "$_zsh_compinit_stamp"
 fi
 
-# Atuin — record structured history and provide daemon-backed Ctrl-R search.
-# Keep native prefix search on up/down arrows and in-memory history autosuggestions.
-if (( $+commands[atuin] )); then
+# Atuin — record structured history, daemon-backed Ctrl-R search, and
+# zsh-autosuggestions strategy (`atuin` with `history` + `completion` fallbacks).
+# Hooked into `zvm_after_init_commands` when zsh-vi-mode is installed so
+# ZVM doesn't override Atuin's key bindings; called directly otherwise.
+ZSH_AUTOSUGGEST_STRATEGY=(history completion)
+: ${ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE:=20}
+
+_zsh_init_atuin() {
+    (( $+commands[atuin] )) || return 0
     if [[ -z ${ATUIN_SESSION:-} || ${ATUIN_SHLVL:-} != $SHLVL ]]; then
         _zsh_uuidv7
         export ATUIN_SESSION=$REPLY
@@ -292,8 +299,15 @@ if (( $+commands[atuin] )); then
         unset REPLY
     fi
     _source_cached_init atuin "${XDG_CONFIG_HOME:-$HOME/.config}/atuin/config.toml" \
-        atuin _zsh_gen_cmd atuin init zsh --disable-up-arrow
-    ZSH_AUTOSUGGEST_STRATEGY=(history)
+        atuin _zsh_gen_cmd atuin init zsh --disable-up-arrow || return 1
+    ZSH_AUTOSUGGEST_STRATEGY=(${(u)ZSH_AUTOSUGGEST_STRATEGY})
+    _zsh_atuin_inited=1
+}
+
+if (( $+commands[atuin] )) && [[ -r "$ZDOTDIR/plugins/zsh-vi-mode/zsh-vi-mode.plugin.zsh" ]]; then
+    typeset -ga zvm_after_init_commands
+    (( ${zvm_after_init_commands[(Ie)_zsh_init_atuin]} )) || \
+        zvm_after_init_commands+=(_zsh_init_atuin)
 fi
 
 # zoxide — frecency-based directory jumping; use z/zi instead of cd.
@@ -332,6 +346,7 @@ fi
 # ── fzf, ZLE plugins, and deferred completion init ────────────────────────────
 _zsh_init_zle_plugins() {
     local -i deferred=${1:-0}
+    local -i _zsh_atuin_inited=0
 
     if (( deferred )); then
         unfunction compdef 2>/dev/null
@@ -344,6 +359,23 @@ _zsh_init_zle_plugins() {
             (( argc > 0 )) && compdef "${_zsh_deferred_compdefs[idx+1,idx+argc]}"
             (( idx += argc + 1 ))
         done
+    fi
+
+    # zsh-vi-mode — initialize synchronously during this ZLE setup phase
+    # (already deferred via `zle -F` in interactive TTYs) so `zvm_init` and
+    # `zvm_after_init_commands` (including Atuin) apply on the first prompt.
+    # Disable auto-compile so chezmoi's exact external dir stays clean, and
+    # keep `_set_block_cursor` in charge of the cursor shape by default.
+    if [[ -r "$ZDOTDIR/plugins/zsh-vi-mode/zsh-vi-mode.plugin.zsh" ]]; then
+        ZVM_INIT_MODE=sourcing
+        : ${ZVM_AUTO_COMPILE:=false}
+        : ${ZVM_CURSOR_STYLE_ENABLED:=false}
+        source "$ZDOTDIR/plugins/zsh-vi-mode/zsh-vi-mode.plugin.zsh"
+    fi
+
+    # Fallback when zsh-vi-mode is absent or already initialized (e.g. `reload`).
+    if (( ! _zsh_atuin_inited )); then
+        _zsh_init_atuin
     fi
 
     # fzf — Ctrl-T (files), Alt-C (dirs), **<Tab>; leave Ctrl-R to Atuin when installed.
@@ -376,7 +408,7 @@ _zsh_init_zle_plugins() {
           _zsh_compdump _zsh_compinit_stamp _zsh_completion_dirs _zsh_deferred_compdefs
     unfunction _source_rc_modules _zsh_save_init_keys _source_cached_init \
                _zsh_gen_cmd _zsh_gen_mise _zsh_gen_starship _zsh_uuidv7 \
-               _zsh_run_compinit _zsh_init_zle_plugins _zsh_run_deferred 2>/dev/null
+               _zsh_init_atuin _zsh_run_compinit _zsh_init_zle_plugins _zsh_run_deferred 2>/dev/null
 }
 
 _zsh_run_deferred() {

@@ -19,7 +19,7 @@
 | :--- | :--- | :--- |
 | **Bootstrap** | `~/.zshenv` | XDG base directories + `ZDOTDIR=~/.config/zsh` |
 | **Zsh** | `~/.config/zsh/` | Numbered `rc.d/` modules, `zcompile`d init cache, `zle -F` idle-tick deferral, `atuin-agent`, macOS + Linux helpers |
-| **Plugins** | `.chezmoiexternal.toml` | Pinned upstream commit archives (`fzf-tab`, `zsh-autosuggestions`, `zsh-syntax-highlighting`) — zero vendored bloat |
+| **Plugins** | `.chezmoiexternal.toml` | Pinned upstream commit archives (`fzf-tab`, `zsh-autosuggestions`, `zsh-vi-mode`, `zsh-syntax-highlighting`) — zero vendored bloat |
 | **Prompt** | `~/.config/zsh/starship/` | Reimagined Pure two-line ANSI 16 Starship preset, static `PROMPT2`, zero wasted `RPROMPT` forks |
 | **Rex Terminal** | `~/.config/rex/` | Global Lua config (`keys`, `actions`, `resume`), OSC 7501/7577 scripts (`rex-status`, `fleet`, `notify`) |
 | **Neovim** | `~/.config/nvim/` | Minimal Neovim 0.13+ config (~26ms boot): native `vim.pack` (`nvim-pack-lock.json`), `oil.nvim`, `fzf-lua`, `gitsigns`, `conform`, native LSP (no Mason), plus Rex OSC 7577 symlink |
@@ -69,17 +69,17 @@ flowchart LR
     A["~/.zshenv<br/>XDG + ZDOTDIR"] --> B[".zprofile<br/>10-path.zsh"]
     B --> C[".zshrc"]
     C --> D["rc.d/10..50<br/>path, env, aliases,<br/>completions, bindings"]
-    D --> E["Compiled Init Cache<br/>~/.cache/zsh/init/*.zwc<br/>mise · atuin · zoxide · starship"]
+    D --> E["Compiled Init Cache<br/>~/.cache/zsh/init/*.zwc<br/>mise · zoxide · starship"]
     E --> F["First Prompt Ready"]
-    F -. "zle -F idle tick" .-> G["Deferred ZLE Setup<br/>compinit -C · fzf · fzf-tab<br/>autosuggestions · syntax-hl"]
+    F -. "zle -F idle tick" .-> G["Deferred ZLE Setup<br/>compinit -C · zsh-vi-mode · atuin<br/>fzf · fzf-tab · autosuggest · syntax-hl"]
 ```
 
 <details>
 <summary><strong>Startup optimizations & shell helpers</strong></summary>
 
 - **Self-invalidating `zcompile` init cache (`~/.cache/zsh/init/`):** Caches `completionctl`, `fzf`, `mise`, `atuin`, `zoxide`, and `starship` init scripts keyed on each binary's resolved `:A` path, mtime, args, and watched config files (`starship.toml`, `atuin/config.toml`).
-- **Zero wasted forks:** Pure-Zsh RFC 9562 UUIDv7 for `ATUIN_SESSION`, pre-expanded Starship `PROMPT2`, empty `RPROMPT` when `right_format` is absent, and in-memory `ZSH_AUTOSUGGEST_STRATEGY=(history)`.
-- **Idle-tick deferral (`zle -F`):** Defers `compinit -C` (compiled `zcompdump`), `fzf --zsh`, `fzf-tab`, `zsh-autosuggestions`, and `zsh-syntax-highlighting` in interactive TTYs while queuing any early `compdef` calls (`mise`, `zoxide`) for replay. Run `_ZSH_SYNC_INIT=1 zsh` or `reload` to force full synchronous initialization.
+- **Zero wasted forks:** Pure-Zsh RFC 9562 UUIDv7 for `ATUIN_SESSION`, pre-expanded Starship `PROMPT2`, and empty `RPROMPT` when `right_format` is absent.
+- **Idle-tick deferral (`zle -F`):** Defers `compinit -C` (compiled `zcompdump`), `zsh-vi-mode` (with Atuin hooked into `zvm_after_init_commands`, `ZSH_AUTOSUGGEST_STRATEGY=(atuin history completion)`, and `ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=20`), `fzf --zsh`, `fzf-tab`, `zsh-autosuggestions`, and `zsh-syntax-highlighting` in interactive TTYs while queuing any early `compdef` calls (`mise`, `zoxide`) for replay. Run `_ZSH_SYNC_INIT=1 zsh` or `reload` to force full synchronous initialization.
 - **Built-in helpers (`rc.d/30-aliases.zsh`):**
   - `alias` / `afunc` — compact index of documented aliases and functions (`#@desc`).
   - `atuin-agent [query]` — interactive Atuin TUI filtered to AI-agent commands (`--author '$all-agent'`), pushing the selected command onto your prompt buffer (or printing plain output when piped / given `--limit`, `--cmd-only`, `--format`, `--style`).
