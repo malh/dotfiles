@@ -43,6 +43,8 @@ if [ -z "$url" ]; then
   url=$(gh pr create --base main --head "$branch" --fill)
 fi
 sha=$(git rev-parse HEAD)
+# Remembers the request for this PR and commit so an interrupted run resumes instead of asking again.
+request="$(git rev-parse --git-path "coderabbit-request-${url##*/}-$sha")"
 review_state() {
   gh api "repos/{owner}/{repo}/commits/$sha/check-runs" \\
     --jq '[.check_runs[] | select(.app.slug == "coderabbitai") | [.conclusion // .status, .id, .started_at] | map(tostring) | join(" ")][0] // "none"'
@@ -50,11 +52,18 @@ review_state() {
 finish() {
   case "${1%% *}" in
     success)
-      echo "CodeRabbit reviewed this commit. Read its findings before merging: $url"
+      rm -f "$request"
+      head=$(gh pr view "$url" --json headRefOid --jq .headRefOid)
+      if [ "$head" != "$sha" ]; then
+        echo "NOT confirmed: CodeRabbit reviewed $sha, but the PR head is now $head: $url" >&2
+        exit 1
+      fi
+      echo "CodeRabbit reviewed commit $sha. Read its findings before merging: $url"
       exit 0
       ;;
     # CodeRabbit reports a failed review as neutral.
     neutral | failure | cancelled | timed_out | action_required)
+      rm -f "$request"
       echo "CodeRabbit review ended as '${1%% *}': $url" >&2
       exit 1
       ;;
@@ -64,8 +73,15 @@ finish() {
 previous=$(review_state)
 case "$previous" in success*) finish "$previous" ;; esac
 # CodeRabbit does not auto-review public repos with fewer than 10 stars.
-comment=$(gh pr comment "$url" --body "@coderabbitai full review")
-echo "Review requested: $url (usually takes about 5 minutes)"
+if [ -s "$request" ]; then
+  # Compare against the result from before that request, so a result it produced still counts.
+  { read -r comment; read -r previous; } < "$request"
+  echo "Review already requested for $sha: $url"
+else
+  comment=$(gh pr comment "$url" --body "@coderabbitai full review")
+  printf '%s\\n%s\\n' "$comment" "$previous" > "$request"
+  echo "Review requested for $sha: $url (usually takes about 5 minutes)"
+fi
 tries=0
 while [ "$tries" -lt "${PR_REVIEW_TRIES:-45}" ]; do
   tries=$((tries + 1))
@@ -80,6 +96,7 @@ while [ "$tries" -lt "${PR_REVIEW_TRIES:-45}" ]; do
   case "$state" in
     skipped*)
       if [ "$tries" -ge "${PR_REVIEW_SKIP_TRIES:-9}" ]; then
+        rm -f "$request"
         echo "NOT reviewed: CodeRabbit skipped this commit. See its comment for the reason: $url" >&2
         exit 1
       fi
@@ -88,6 +105,7 @@ while [ "$tries" -lt "${PR_REVIEW_TRIES:-45}" ]; do
   limited=$(gh api --paginate "repos/{owner}/{repo}/issues/${url##*/}/comments?per_page=100" \\
     --jq ".[] | select(.id > ${comment##*-} and .user.login == \\\"coderabbitai[bot]\\\") | select(.body | test(\\\"review limit\\\"; \\\"i\\\")) | .id" || true)
   if [ -n "$limited" ]; then
+    rm -f "$request"
     echo "NOT reviewed: CodeRabbit's hourly PR review limit is used up. Rerun later: $url" >&2
     echo "Meanwhile, review locally: coderabbit review --committed --base main" >&2
     exit 1
