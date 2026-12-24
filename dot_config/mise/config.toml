@@ -1,5 +1,4 @@
 [tools]
-atuin = "latest"
 bat = "latest"
 betterleaks = "2"
 cargo-nextest = "latest"

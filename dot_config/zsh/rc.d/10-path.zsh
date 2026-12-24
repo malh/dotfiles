@@ -8,6 +8,7 @@ typeset -gU path PATH
 
 typeset -a _zsh_path_entries=(
   "$HOME/.local/bin"                                # user-local scripts and binaries (highest priority)
+  "$HOME/.atuin/bin"                                # Atuin official installer
   "$HOME/.cargo/bin"                                # Rust and Cargo-installed commands
   "${XDG_CONFIG_HOME:-$HOME/.config}/rex/bin"       # Rex terminal helper scripts (rex-status)
   "${XDG_DATA_HOME:-$HOME/.local/share}/mise/shims" # mise-managed tool shims (replaced by real dirs on mise activate)
