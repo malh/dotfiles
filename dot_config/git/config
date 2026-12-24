@@ -17,7 +17,6 @@
 	conflictStyle = zdiff3
 [fetch]
 	prune = true
-	pruneTags = true
 	all = true
 [rebase]
 	autoStash = true

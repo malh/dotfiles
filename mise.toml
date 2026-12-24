@@ -27,7 +27,7 @@ description = "Run full dotfiles CI (secret scan, linters, and hermetic integrat
 depends = ["secrets", "lint", "test"]
 
 [tasks.pr]
-description = "Push the current branch, open a PR if needed, and request a CodeRabbit review"
+description = "Push the current branch, open a PR if needed, and wait for a CodeRabbit review"
 run = """
 set -eu
 branch=$(git branch --show-current)
@@ -42,9 +42,50 @@ url=$(gh pr list --head "$branch" --state open --json url,isCrossRepository --jq
 if [ -z "$url" ]; then
   url=$(gh pr create --base main --head "$branch" --fill)
 fi
+sha=$(git rev-parse HEAD)
+review_state() {
+  gh api "repos/{owner}/{repo}/commits/$sha/check-runs" \\
+    --jq '[.check_runs[] | select(.app.slug == "coderabbitai") | .conclusion // .status][0] // "none"'
+}
+finish() {
+  case "$1" in
+    success)
+      echo "CodeRabbit reviewed this commit. Read its findings before merging: $url"
+      exit 0
+      ;;
+    # CodeRabbit reports a failed review as neutral.
+    neutral | failure | cancelled | timed_out | action_required)
+      echo "CodeRabbit review ended as '$1': $url" >&2
+      exit 1
+      ;;
+  esac
+}
+# Reviews are rate limited, so never request a second one for the same commit.
+previous=$(review_state)
+[ "$previous" != success ] || finish success
 # CodeRabbit does not auto-review public repos with fewer than 10 stars.
-gh pr comment "$url" --body "@coderabbitai full review"
-echo "Review requested: $url (wait for it before merging)"
+comment=$(gh pr comment "$url" --body "@coderabbitai full review")
+echo "Review requested: $url (usually takes about 5 minutes)"
+tries=0
+while [ "$tries" -lt "${PR_REVIEW_TRIES:-45}" ]; do
+  tries=$((tries + 1))
+  sleep "${PR_REVIEW_INTERVAL:-20}"
+  state=$(review_state || echo unknown)
+  # Ignore an earlier failed result until the new review replaces it.
+  if [ "$state" != "$previous" ]; then
+    previous=""
+    finish "$state"
+  fi
+  limited=$(gh api --paginate "repos/{owner}/{repo}/issues/${url##*/}/comments?per_page=100" \\
+    --jq ".[] | select(.id > ${comment##*-} and .user.login == \\\"coderabbitai[bot]\\\") | select(.body | test(\\\"review limit\\\"; \\\"i\\\")) | .id" || true)
+  if [ -n "$limited" ]; then
+    echo "NOT reviewed: CodeRabbit's hourly PR review limit is used up. Rerun later: $url" >&2
+    echo "Meanwhile, review locally: coderabbit review --committed --base main" >&2
+    exit 1
+  fi
+done
+echo "NOT reviewed: no CodeRabbit result before the timeout: $url" >&2
+exit 1
 """
 
 [tasks.lock]
