@@ -137,6 +137,7 @@ chezmoi diff                              # Preview pending changes
 chezmoi status                            # Should be empty when in sync
 cd ~/.local/share/chezmoi
 mise run ci                               # Betterleaks v2, hk linters, and hermetic tests
+mise run pr                               # Push branch, open PR, and request a CodeRabbit review
 mise run update                           # Upgrade mise tools, Homebrew, and rustup + re-lock
 mise run lock                             # Re-lock repo & global cross-platform mise.lock
 mise run bump-plugins                     # Bump pinned .chezmoiexternal.toml Zsh plugin SHAs
@@ -156,4 +157,4 @@ mise run doctor                           # Check chezmoi drift, mise, Betterlea
 | **Hermetic Tests** | `tests/verify.zsh` | Isolated `chezmoi apply` into empty `$HOME`, `.chezmoiignore` leak checks, interactive Zsh contracts, `rex-status` OSC 7501 test, startup latency budget |
 | **CI Workflow** | `.github/workflows/ci.yml` | SHA-pinned GitHub Actions (`checkout`, `mise-action`) running Betterleaks v2, `hk check --all`, and `tests/verify.zsh` on every push & PR |
 | **Dependency Updates** | `.github/dependabot.yml` | Weekly automated GitHub Actions SHA update PRs |
-| **PR Reviews** | `.coderabbit.yaml` | Automated CodeRabbit reviews (`profile: chill`) |
+| **PR Reviews** | `.coderabbit.yaml` | CodeRabbit reviews (`profile: chill`), requested by `mise run pr` or by ticking **Trigger review** on the PR (no automatic reviews on public repos under 10 stars) |

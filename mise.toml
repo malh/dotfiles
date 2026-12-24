@@ -26,6 +26,27 @@ run = "zsh tests/verify.zsh"
 description = "Run full dotfiles CI (secret scan, linters, and hermetic integration tests)"
 depends = ["secrets", "lint", "test"]
 
+[tasks.pr]
+description = "Push the current branch, open a PR if needed, and request a CodeRabbit review"
+run = """
+set -eu
+branch=$(git branch --show-current)
+case "$branch" in
+  "" | main)
+    echo "Switch to a feature branch first" >&2
+    exit 1
+    ;;
+esac
+git push -u origin "$branch"
+url=$(gh pr list --head "$branch" --state open --json url --jq '.[].url')
+if [ -z "$url" ]; then
+  url=$(gh pr create --base main --head "$branch" --fill)
+fi
+# CodeRabbit does not auto-review public repos with fewer than 10 stars.
+gh pr comment "$url" --body "@coderabbitai full review"
+echo "Review requested: $url (wait for it before merging)"
+"""
+
 [tasks.lock]
 description = "Refresh cross-platform mise.lock files (repo + global) and sync into chezmoi"
 run = """
